@@ -1,17 +1,32 @@
 (function () {
-  const DATA = JSON.parse(document.getElementById("trend-data").textContent);
+  let DATA = JSON.parse(document.getElementById("trend-data").textContent);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const params = new URLSearchParams(location.search);
-  window.IND_LABELS = {}; DATA.industries.forEach((i) => window.IND_LABELS[i.key] = i.label);
-  const byKey = {}; DATA.industries.forEach((i) => byKey[i.key] = i);
+  const sidEl = document.getElementById("story-id");
+  const STORY_ID = sidEl ? JSON.parse(sidEl.textContent) : null;   // set on /story/<slug>/ pages
+  let byKey, pool, ALL, TOP;
+  window.IND_LABELS = {};
+  const storyUrl = (it) => "/story/" + it.slug + "/";
 
-  // One deduped pool for "Most Viral Right Now"
-  const pool = {}; DATA.industries.forEach((i) => i.items.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; }));
-  const ALL = Object.values(pool).sort((a, b) => b.score - a.score);
-  const TOP = { key: "top", label: "Most Viral Right Now", emoji: "🔥", blurb: "The highest Viral Potential Scores across all 22 industries, refreshed every few hours.", items: ALL.slice(0, 40) };
+  function setData(d) {
+    DATA = d; byKey = {}; pool = {}; window.IND_LABELS = {};
+    DATA.industries.forEach((i) => { window.IND_LABELS[i.key] = i.label; byKey[i.key] = i; });
+    // One deduped pool for "Most Viral Right Now"
+    DATA.industries.forEach((i) => i.items.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; }));
+    ALL = Object.values(pool).sort((a, b) => b.score - a.score);
+    TOP = { key: "top", label: "Most Viral Right Now", emoji: "🔥", blurb: "The highest Viral Potential Scores across all 22 industries, refreshed every few hours.", items: ALL.slice(0, 40) };
+  }
+  setData(DATA);
+  const pageStory = STORY_ID ? pool[STORY_ID] : null;  // an older story may not be in the live feeds any more; keep it selectable
+  const keepStory = (d) => { if (pageStory && !pool[pageStory.id]) pool[pageStory.id] = pageStory; };
+  keepStory();
 
-  let tab = byKey[params.get("i")] ? params.get("i") : "top";
+  // Old links: /?id=<id> goes to its clean story URL (the server 301s first; this is the fallback).
+  const oldId = params.get("id");
+  if (!STORY_ID && oldId && pool[oldId] && pool[oldId].slug) { location.replace(storyUrl(pool[oldId])); return; }
+
+  let tab = pageStory && byKey[pageStory.ind] ? pageStory.ind : byKey[params.get("i")] ? params.get("i") : "top";
   let story = null, variant = 0, channel = "x", q = "", sort = "viral";
   const store = { get: () => { try { return JSON.parse(localStorage.getItem("tp_saved") || "[]"); } catch (e) { return []; } },
                   set: (v) => localStorage.setItem("tp_saved", JSON.stringify(v.slice(0, 60))) };
@@ -21,7 +36,7 @@
   function pills() {
     const all = [TOP].concat(DATA.industries);
     $("tabs").innerHTML = all.map((i) => `<button role="tab" type="button" data-k="${i.key}" class="${i.key === tab ? "on" : ""}">${i.emoji} ${esc(i.label)}${i.key === "top" ? "" : ` <small>${i.items.length}</small>`}</button>`).join("");
-    $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.k; q = ""; $("q").value = ""; pills(); list(); const f = visible()[0]; if (f) pick(f.id); });
+    $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.k; q = ""; $("q").value = ""; pills(); list(); const f = visible()[0]; if (f) pick(f.id, true); });
   }
   function visible() {
     let items;
@@ -44,15 +59,15 @@
         <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span></div>
         <button type="button" class="go">Write posts</button></div></li>`).join("") : `<li class="empty">No stories match. Try a different word.</li>`;
     $("trendList").querySelectorAll("li[data-id]").forEach((li) => {
-      const go = () => { pick(li.dataset.id); if (innerWidth < 900) $("studio").scrollIntoView({ behavior: "smooth" }); };
+      const go = () => { pick(li.dataset.id, true); if (innerWidth < 900) $("studio").scrollIntoView({ behavior: "smooth" }); };
       li.querySelector(".t").onclick = go; li.querySelector(".go").onclick = go;
     });
   }
-  function pick(id) {
+  function pick(id, userPick) {
     story = pool[id] || null; variant = 0;
     $("trendList").querySelectorAll("li[data-id]").forEach((li) => li.classList.toggle("on", li.dataset.id === id));
     if (story) {
-      const u = new URL(location.href); u.searchParams.set("id", id); if (tab !== "top") u.searchParams.set("i", tab); else u.searchParams.delete("i"); history.replaceState(null, "", u);
+      if (userPick && story.slug) history.replaceState(null, "", storyUrl(story));  // clean permalink, no query string
     }
     drafts();
   }
@@ -86,7 +101,8 @@
   const PLATFORM_URL = (ch, u, t) => ch === "x" ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : ch === "linkedin" ? LI_URL(u) : FB_URL(u, t);
   function drafts() {
     if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; return; }
-    $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>`;
+    $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>${story.slug ? `<span class="m">Permalink: <a class="permalink" href="${storyUrl(story)}">${esc(location.host + storyUrl(story))}</a> <button type="button" class="ghost sm" id="copyLink">Copy link</button></span>` : ""}`;
+    const cl = $("copyLink"); if (cl) cl.onclick = async () => { const u = location.origin + storyUrl(story); try { await navigator.clipboard.writeText(u); } catch (x) {} cl.textContent = "Copied ✓"; setTimeout(() => cl.textContent = "Copy link", 1400); };
     const list = buildDrafts(story, story.ind, variant).filter((d) => d.ch === channel);
     const addLink = $("addLink").checked;
     $("drafts").innerHTML = list.map((d, i) => {
@@ -132,7 +148,18 @@
   $("statStories").textContent = ALL.length;
 
   pills(); list();
-  const want = params.get("id");
+  const want = STORY_ID || params.get("id");
   pick(want && pool[want] ? want : (visible()[0] || {}).id);
   saved();
+
+  // Story pages ship only their own industry; load the full feed so every tab and search works.
+  if (STORY_ID) {
+    fetch("/data/trends.json").then((r) => r.ok ? r.json() : null).then((d) => {
+      if (!d || !d.industries) return;
+      setData(d); keepStory();
+      if (!byKey[tab]) tab = "top";
+      $("statStories").textContent = ALL.length;
+      pills(); list(); drafts();
+    }).catch(() => {});
+  }
 })();

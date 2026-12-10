@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrendPulse Studio: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts</title>
-<meta name="description" content="Live breakout trends from Google Trends, Wikipedia, Bluesky, Hacker News, GitHub, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.">
-<link rel="canonical" href="{{SITE_URL}}/">
-<meta property="og:title" content="TrendPulse Studio: what's going viral right now">
-<meta property="og:description" content="Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="{{SITE_URL}}/">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<link rel="canonical" href="{{CANON}}">
+<meta property="og:title" content="{{OGTITLE}}">
+<meta property="og:description" content="{{OGDESC}}">
+<meta property="og:type" content="{{OGTYPE}}">
+<meta property="og:url" content="{{CANON}}">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
@@ -22,11 +22,7 @@
   </div>
 </header>
 
-<section class="hero wrap">
-  <h1>See what's going viral right now. Post about it before everyone else does.</h1>
-  <p>Live breakout searches, traffic spikes, trending debates and market moves from {{NSRC}} free public sources, sorted into {{NIND}} industries and scored for viral potential. Pick a story and get hot takes, threads, polls, LinkedIn posts and newsletter blurbs written for you.</p>
-  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{{NIND}}</b> industries</span><span><b>{{NSRC}}</b> live sources</span><span>Refreshed {{UPDATED}}</span></div>
-</section>
+{{HERO}}
 
 <main class="wrap grid" id="app">
   <section class="feed">
@@ -52,7 +48,6 @@
 </main>
 
 <section class="wrap seo">
-  <h2>Trending now by industry</h2>
   {{SEO_LISTS}}
 </section>
 
@@ -71,6 +66,7 @@
   </div>
 </footer>
 <script id="trend-data" type="application/json">{{DATA}}</script>
+{{STORY_JSON}}
 <script src="/templates.js"></script>
 <script src="/app.js"></script>
 </body>

@@ -6,7 +6,7 @@ names, numbers, dates and links are kept; all summary lines, scores and post dra
 fails, the rest still build. If an industry comes up thin, it is topped up from a matching Hacker News search and then from
 the last published build, so no industry is ever empty.
 """
-import concurrent.futures as cf, datetime as dt, hashlib, html, json, os, re, shutil, sys, time, urllib.parse
+import concurrent.futures as cf, datetime as dt, hashlib, html, json, os, re, shutil, sys, time, unicodedata, urllib.parse
 import industries as I
 import sources as S
 
@@ -19,6 +19,73 @@ MIN_SOURCES = 10  # fewer live sources than this and the build stops (live site 
 
 def norm(t):
     return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
+
+
+def slugify(title, maxlen=70):
+    t = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower().replace("&", " and ")
+    t = re.sub(r"[^a-z0-9]+", "-", t).strip("-")
+    if len(t) > maxlen:
+        t = t[:maxlen].rsplit("-", 1)[0] or t[:maxlen]
+    return t or "story"
+
+
+ARCHIVE_DAYS = 30   # keep story pages (and old ?id= redirects) alive this long after a story leaves the feeds
+ARCHIVE_MAX = 900
+
+
+def prev_archive():
+    """Story pages published by earlier builds: {id: item + slug + seen}. Keeps permalinks and old ?id= links alive."""
+    for base in (SITE_URL, "https://trendpulse-studio.pages.dev"):
+        try:
+            d = S.getjson(base + "/data/archive.json")
+            return {i["id"]: i for i in d.get("stories", []) if i.get("id") and i.get("slug")}
+        except Exception:
+            continue
+    return {}
+
+
+def seed_archive(archive):
+    """First run after this feature shipped: there is no archive yet, so adopt the stories on the live site
+    (their ids are what old ?id= links point at). Slugs are assigned by assign_slugs below."""
+    if archive:
+        return archive
+    seeded = {}
+    for items in previous().values():
+        for it in items:
+            seeded.setdefault(it["id"], dict(it, seen=S.NOW.strftime("%Y-%m-%d")))
+    return seeded
+
+
+def assign_slugs(out_ind, archive):
+    """Give every story a stable, unique, readable slug. Known ids keep the slug they already have, and the same
+    story coming back with a refreshed title/number (new id, same link and topic) keeps its old permalink."""
+    key = lambda x: (x.get("url"), x.get("topic"))
+    taken = {a["slug"]: a["id"] for a in archive.values() if a.get("slug")}
+    by_key = {key(a): a["slug"] for a in archive.values() if a.get("slug")}
+
+    def make(it):
+        if it["id"] in archive and archive[it["id"]].get("slug"):
+            return archive[it["id"]]["slug"]
+        if key(it) in by_key:
+            return by_key[key(it)]
+        base = slugify(it["title"])
+        for cand in (base, f"{base}-{it['id'][:4]}", f"{base}-{it['id']}"):
+            if taken.get(cand, it["id"]) == it["id"]:
+                taken[cand] = it["id"]
+                by_key[key(it)] = cand
+                return cand
+
+    for a in sorted(archive.values(), key=lambda x: -x.get("score", 0)):  # seeded entries (no slug yet) first
+        if not a.get("slug"):
+            a["slug"] = make(a)
+    by_id = {}
+    for ind in out_ind:
+        for it in sorted(ind["items"], key=lambda c: -c["score"]):
+            if it["id"] not in by_id:
+                by_id[it["id"]] = it.get("slug") or make(it)
+    for ind in out_ind:  # the same story listed under two industries shares one slug
+        for it in ind["items"]:
+            it["slug"] = by_id[it["id"]]
 
 
 def run_sources():
@@ -130,6 +197,8 @@ def main():
             c.setdefault("ind", c.get("inds", [key])[0])
         out_ind.append({"key": key, "label": label, "emoji": emoji, "blurb": blurb, "status": state, "items": [slim(c, key) for c in items]})
         print(f"{key:28s} {len(items):2d}  {state}")
+    archive = seed_archive(prev_archive())
+    assign_slugs(out_ind, archive)
     empty = [i["key"] for i in out_ind if not i["items"]]
     if empty or live < MIN_SOURCES:
         sys.exit(f"Build stopped: empty industries {empty}, {live} live sources. Site keeps its last published data.")
@@ -137,11 +206,11 @@ def main():
     if os.environ.get("TP_DRY"):
         json.dump(data, open("/tmp/tp_data.json", "w"), indent=1)
         return
-    render(data)
+    render(data, archive)
 
 
 def slim(c, key):
-    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | {"ind": c.get("ind") or key}
+    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | {"ind": c.get("ind") or key} | ({"slug": c["slug"]} if c.get("slug") else {})
 
 
 # ---------------------------------------------------------------- render
@@ -154,12 +223,13 @@ def badge(s):
 
 
 def item_li(it, key):
-    return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/?i={key}&amp;id={it["id"]}">{esc(it["title"])}</a>'
+    return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/story/{it["slug"]}/">{esc(it["title"])}</a>'
             f'<span class="m">{esc(it["metric"])} · <a href="{esc(it["url"])}" rel="noopener nofollow" target="_blank">{esc(it["source"])}</a>'
             f'{" · " + esc(it["date"]) if it["date"] else ""}</span></li>')
 
 
-def render(data):
+def render(data, archive=None):
+    archive = archive or {}
     if os.path.exists("dist"):
         shutil.rmtree("dist")
     shutil.copytree("site", "dist")
@@ -174,7 +244,7 @@ def render(data):
         for it in ind["items"]:
             allitems.setdefault(it["id"], it)
     top = sorted(allitems.values(), key=lambda x: -x["score"])[:10]
-    seo = ('<section class="seo-sec"><h2>Most viral right now</h2><ol>' + "".join(item_li(it, it["ind"]) for it in top) + "</ol></section>" +
+    seo = ('<h2>Trending now by industry</h2><section class="seo-sec"><h2>Most viral right now</h2><ol>' + "".join(item_li(it, it["ind"]) for it in top) + "</ol></section>" +
            "".join(f'<section class="seo-sec"><h2><a href="/industry/{i["key"]}/">{i["emoji"]} {esc(i["label"])}</a></h2><ol>' +
                    "".join(item_li(it, i["key"]) for it in i["items"][:3]) + "</ol></section>" for i in data["industries"]))
     nsrc = sum(1 for s in data["sources"] if s["ok"])
@@ -188,7 +258,21 @@ def render(data):
         for a in ("/styles.css", "/templates.js", "/app.js"):
             t = t.replace(f'"{a}"', f'"{a}?v={BUILD_ID}"')
         return t
-    page = fill(open("site/index.html").read()).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
+    tpl = fill(open("site/index.html").read())
+    ds = lambda d: json.dumps(d, separators=(",", ":")).replace("</", "<\\/")
+    home_hero = (f'<section class="hero wrap">\n  <h1>See what\'s going viral right now. Post about it before everyone else does.</h1>\n'
+                 f'  <p>Live breakout searches, traffic spikes, trending debates and market moves from {nsrc} free public sources, sorted into {len(data["industries"])} industries and scored for viral potential. '
+                 f'Pick a story and get hot takes, threads, polls, LinkedIn posts and newsletter blurbs written for you.</p>\n'
+                 f'  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n</section>')
+    home = {"{{TITLE}}": "TrendPulse Studio: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts",
+            "{{DESC}}": "Live breakout trends from Google Trends, Wikipedia, Bluesky, Hacker News, GitHub, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.",
+            "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "TrendPulse Studio: what's going viral right now",
+            "{{OGDESC}}": "Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.", "{{OGTYPE}}": "website",
+            "{{STORY_JSON}}": ""}
+    page = tpl
+    for a, b in home.items():
+        page = page.replace(a, b)
+    page = page.replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
     open("dist/index.html", "w").write(page)
     sub = open("site/_industry.html").read()
     urls = [SITE_URL + "/", SITE_URL + "/sources/"]
@@ -196,14 +280,64 @@ def render(data):
     for i in data["industries"]:
         os.makedirs(f"dist/industry/{i['key']}", exist_ok=True)
         p = (fill(sub).replace("{{LABEL}}", esc(i["label"])).replace("{{EMOJI}}", i["emoji"]).replace("{{BLURB}}", esc(i["blurb"])).replace("{{KEY}}", i["key"])
-             .replace("{{ITEMS}}", "".join(item_li(it, i["key"]) for it in i["items"])).replace("{{NAV}}", nav))
+             .replace("{{ITEMS}}", "".join(item_li(it, i["key"]) for it in i["items"])).replace("{{NAV}}", nav)
+             .replace("{{FIRST}}", "/story/" + sorted(i["items"], key=lambda c: -c["score"])[0]["slug"] + "/"))
         open(f"dist/industry/{i['key']}/index.html", "w").write(p)
         urls.append(f"{SITE_URL}/industry/{i['key']}/")
     rows = "".join(f'<tr><td>{esc(s["name"])}</td><td>{"✅ live" if s["ok"] else "⏸ skipped this run"}</td><td>{s["items"]}</td></tr>' for s in data["sources"])
     open("dist/sources/index.html", "w").write(fill(open("site/sources/index.html").read()).replace("{{SRC_ROWS}}", rows))
     day = upd.strftime("%Y-%m-%d")
+
+    # ---- story pages: /story/<slug>/ for every current story plus recently seen ones (the archive)
+    cutoff = (upd - dt.timedelta(days=ARCHIVE_DAYS)).strftime("%Y-%m-%d")
+    live_ids = set(allitems)
+    stories = {}
+    for a in archive.values():
+        if a.get("seen", "") >= cutoff:
+            stories[a["id"]] = dict(a)
+    for it in allitems.values():
+        stories[it["id"]] = dict(it) | {"seen": day}
+    ranked = sorted(stories.values(), key=lambda x: (x["id"] in live_ids, x.get("seen", ""), x["score"]), reverse=True)[:ARCHIVE_MAX]
+    keep, slug_seen = [], set()
+    for st in ranked:  # one page per slug (a story that came back with a new title keeps its URL; newest wins)
+        if st["slug"] not in slug_seen:
+            slug_seen.add(st["slug"])
+            keep.append(st)
+    ind_by_key = {i["key"]: i for i in data["industries"]}
+    story_urls = []
+    for st in keep:
+        ind = ind_by_key.get(st.get("ind")) or data["industries"][0]
+        url = f"{SITE_URL}/story/{st['slug']}/"
+        title = f"{st['title']} | TrendPulse Studio"
+        desc = f"{st['note']} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
+        old = "" if st["id"] in live_ids else f'<p class="muted">This story was trending on {esc(st.get("seen", ""))}. <a href="/">See what is going viral right now.</a></p>'
+        hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">TrendPulse Studio</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
+                f'  <h1>{esc(st["title"])}</h1>\n  <p>{esc(st["note"])} Pick a draft style below and post about it.</p>{old}\n'
+                f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">0</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
+                f'{"<span>" + esc(st["date"]) + "</span>" if st.get("date") else ""}</div>\n</section>')
+        rel = [x for x in ind["items"] if x["id"] != st["id"]][:8]
+        more = (f'<h2>More {esc(ind["label"])} stories trending now</h2><section class="seo-sec"><ol>' + "".join(item_li(x, ind["key"]) for x in rel) +
+                f'</ol></section><p><a href="/industry/{ind["key"]}/">All {esc(ind["label"])} trends →</a></p>') if rel else ""
+        slice_ = {"site": data["site"], "updated": data["updated"], "sources": data["sources"],
+                  "industries": [{k: v for k, v in ind.items() if k != "items"} | {"items": [x for x in ind["items"] if x["id"] != st["id"]][:11] + [{k: st[k] for k in st if k not in ("seen",)}]}]}
+        pg = tpl
+        for a, b in {"{{TITLE}}": esc(title), "{{DESC}}": esc(desc), "{{CANON}}": url, "{{OGTITLE}}": esc(st["title"] + " | TrendPulse Studio"),
+                     "{{OGDESC}}": esc(desc), "{{OGTYPE}}": "article",
+                     "{{STORY_JSON}}": '<script id="story-id" type="application/json">' + ds(st["id"]) + "</script>"}.items():
+            pg = pg.replace(a, b)
+        pg = pg.replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
+        os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
+        open(f"dist/story/{st['slug']}/index.html", "w").write(pg)
+        story_urls.append((url, st.get("seen", day)))
+    idmap = {st["id"]: st["slug"] for st in ranked if st["slug"] in slug_seen}  # every id ever issued for a live permalink
+    json.dump(idmap, open("dist/data/idmap.json", "w"), separators=(",", ":"))
+    json.dump({"updated": data["updated"], "stories": [st for st in ranked if st["slug"] in slug_seen]}, open("dist/data/archive.json", "w"), separators=(",", ":"))
+    shutil.copy("worker/_worker.js", "dist/_worker.js")
+    open("dist/_routes.json", "w").write('{"version":1,"include":["/"],"exclude":[]}\n')
     open("dist/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-                                        "".join(f"<url><loc>{u}</loc><lastmod>{day}</lastmod></url>" for u in urls) + "</urlset>\n")
+                                        "".join(f"<url><loc>{u}</loc><lastmod>{day}</lastmod></url>" for u in urls) +
+                                        "".join(f"<url><loc>{u}</loc><lastmod>{d}</lastmod></url>" for u, d in story_urls) + "</urlset>\n")
+    urls += [u for u, _ in story_urls]
     open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
