@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<meta name="robots" content="{{ROBOTS}}">
+<link rel="canonical" href="{{SITE_URL}}/{{PATH}}/">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:description" content="{{DESC}}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{SITE_URL}}/{{PATH}}/">
+<meta property="og:site_name" content="TrendPulse Studio">
+<meta name="twitter:card" content="summary">
+<link rel="alternate" type="application/rss+xml" title="TrendPulse Studio: most viral stories" href="/feed.xml">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+</head>
+<body>
+<header class="top"><div class="wrap top-in"><a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a><nav>{{TOPNAV}}</nav></div></header>
+<main class="wrap page">
+  <h1>{{H1}}</h1>
+  <p class="lead">{{INTRO}}</p>
+  <p class="muted">Refreshed {{UPDATED}}.</p>
+  {{BODY}}
+  <h2>Discover more</h2>
+  <div class="ind-nav">{{HUBNAV}}</div>
+</main>
+<footer class="foot"><div class="wrap">{{FOOTNOTE}}<p class="muted">Story titles link to their original public sources. <a href="/sources/">Sources and licenses</a> · <a href="/feed.xml">RSS feed</a>.</p></div></footer>
+{{SCRIPTS}}
+</body>
+</html>

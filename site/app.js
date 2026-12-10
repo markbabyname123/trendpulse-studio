@@ -114,17 +114,30 @@
     const old = a.dataset.label || (a.dataset.label = a.textContent); a.textContent = msg;
     clearTimeout(a._t); a._t = setTimeout(() => a.textContent = old, 3500);
   }); };
-  const OPEN_BTN = {
-    x: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
-    linkedin: `<a class="x op li" target="_blank" rel="noopener noreferrer">Open in LinkedIn</a>`,
-    facebook: `<a class="x op fb" target="_blank" rel="noopener noreferrer">Open in Facebook</a>`,
-    threads: `<a class="x op th" target="_blank" rel="noopener noreferrer">Open in Threads</a>`,
-    contrarian: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
-    poll: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
+  // Every draft type gets working share links. Platforms that accept prefilled text (X, Threads, Bluesky, email) get it in the URL;
+  // LinkedIn, Facebook, TikTok and YouTube can't take text, so clicking them copies the draft first.
+  const enc = encodeURIComponent;
+  const PL = {
+    x: ["Open in X", "xx", (u, t) => "https://x.com/intent/post?text=" + enc(t)],
+    threads: ["Open in Threads", "th", (u, t) => "https://www.threads.net/intent/post?text=" + enc(t)],
+    bluesky: ["Open in Bluesky", "bs", (u, t) => "https://bsky.app/intent/compose?text=" + enc(t)],
+    linkedin: ["Open in LinkedIn", "li", (u, t) => LI_URL(u)],
+    facebook: ["Open in Facebook", "fb", (u, t) => FB_URL(u, t)],
+    tiktok: ["Open TikTok upload", "tt", () => "https://www.tiktok.com/upload"],
+    youtube: ["Open YouTube Shorts upload", "yt", () => "https://www.youtube.com/upload"],
+    email: ["Open in email", "em", (u, t) => "mailto:?subject=" + enc((t.split("\n")[0] || "").slice(0, 120)) + "&body=" + enc(t + (u ? "\n\n" + u : ""))],
   };
+  const CH_PL = { x: ["x", "threads", "bluesky"], contrarian: ["x", "threads", "bluesky"], poll: ["x", "threads", "bluesky"], hooks: ["x", "threads", "bluesky"],
+    threads: ["threads", "x", "bluesky"], linkedin: ["linkedin"], facebook: ["facebook"], newsletter: ["email", "linkedin", "facebook"],
+    xthread: ["x", "threads", "bluesky"], shorts: ["tiktok", "youtube"], subjects: ["email"] };
+  const COPY_FIRST = { li: "Draft copied! Paste it in the LinkedIn box", fb: "Copied! Paste it in the Facebook post", tt: "Script copied! Opening TikTok…", yt: "Script copied! Opening YouTube…" };
+  const textFor = (ch, t) => ch === "xthread" ? t.split(/\n\n---\n\n/)[0] : t;   // a thread opens with post 1; reply with the rest
+  const platUrl = (k, ch, u, t) => PL[k][2](u, textFor(ch, t));
+  const openBtns = (ch, u, t) => (CH_PL[ch] || []).map((k) => `<a class="x op ${PL[k][1]}" data-pl="${k}"${k === "email" ? "" : ' target="_blank" rel="noopener noreferrer"'}` +
+    `${t !== undefined ? ` href="${esc(platUrl(k, ch, u, t))}"` : ""}>${PL[k][0]}${ch === "xthread" && k !== "email" ? " (post 1)" : ""}</a>`).join("");
+  const wireCopy = (root) => Object.keys(COPY_FIRST).forEach((c) => root.querySelectorAll(".op." + c).forEach((a) => withCopy(a, COPY_FIRST[c])));
   const XISH = { x: 1, contrarian: 1, poll: 1 };
   const NOLINK = { newsletter: 1, hooks: 1, shorts: 1, subjects: 1, xthread: 1, poll: 1 };
-  const PLATFORM_URL = (ch, u, t) => XISH[ch] ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : ch === "threads" ? "https://www.threads.net/intent/post?text=" + encodeURIComponent(t) : ch === "linkedin" ? LI_URL(u) : FB_URL(u, t);
   function drafts() {
     if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; if ($("shareTools")) $("shareTools").innerHTML = ""; return; }
     $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>${story.news && story.news.length ? `<span class="m">Why it's trending: <a href="${esc(story.news[0].u)}" target="_blank" rel="noopener nofollow">${esc(story.news[0].h)}</a> (${esc(story.news[0].s)})</span>` : ""}${story.slug ? `<span class="m">Permalink: <a class="permalink" href="${storyUrl(story)}">${esc(location.host + storyUrl(story))}</a> <button type="button" class="ghost sm" id="copyLink">Copy link</button></span>` : ""}`;
@@ -138,7 +151,7 @@
       return `<div class="draft" data-ch="${d.ch}"><div class="dh"><b>${esc(d.name)}</b><span class="muted">${esc(d.help)}</span></div>
         <textarea rows="${Math.min(14, text.split("\n").length + 1)}" spellcheck="true">${esc(text)}</textarea>
         <div class="dm"><span class="len"></span><span class="hk"></span></div>
-        <div class="actions"><button type="button" class="cp">Copy</button>${OPEN_BTN[d.ch] || ""}<button type="button" class="ghost sv">Save</button></div></div>`;
+        <div class="actions"><button type="button" class="cp">Copy</button>${openBtns(d.ch, story.url, text)}<button type="button" class="ghost sv">Save</button></div></div>`;
     }).join("");
     $("drafts").querySelectorAll(".draft").forEach((el) => {
       const ta = el.querySelector("textarea"), ch = el.dataset.ch;
@@ -146,22 +159,19 @@
         const t = ta.value, L = xLength(t);
         el.querySelector(".len").innerHTML = XISH[ch] ? `<span class="${L > 280 ? "over" : ""}">${L}/280</span>${L > 280 ? " · post as a thread or trim" : ""}` : ch === "threads" ? `<span class="${t.length > 500 ? "over" : ""}">${t.length}/500</span>` : `${t.length} characters`;
         el.querySelector(".hk").textContent = XISH[ch] ? `Hook score ${hook(t)}` : "";
-        const op = el.querySelector(".op");
-        if (op) op.href = PLATFORM_URL(ch, story.url, t);
+        el.querySelectorAll(".op").forEach((op) => { op.href = platUrl(op.dataset.pl, ch, story.url, t); });
       };
       ta.oninput = upd; upd();
-      withCopy(el.querySelector(".op.li"), "Draft copied! Paste it in the LinkedIn box");
-      withCopy(el.querySelector(".op.fb"), "Copied! Opening Facebook...");
+      wireCopy(el);
       el.querySelector(".cp").onclick = async (e) => { try { await navigator.clipboard.writeText(ta.value); } catch (x) { ta.select(); document.execCommand("copy"); } e.target.textContent = "Copied ✓"; setTimeout(() => e.target.textContent = "Copy", 1400); };
       el.querySelector(".sv").onclick = (e) => { const a = store.get(); a.unshift({ text: ta.value, at: Date.now(), ch, url: story.url }); store.set(a); saved(); e.target.textContent = "Saved ✓"; setTimeout(() => e.target.textContent = "Save", 1400); };
     });
   }
   function saved() {
     const v = store.get(); $("savedCount").textContent = v.length;
-    $("savedList").innerHTML = v.length ? v.map((d, i) => `<div class="saved"><pre>${esc(d.text)}</pre><div class="actions"><button type="button" class="cp" data-cpy="${i}">Copy</button>${OPEN_BTN[d.ch] ? OPEN_BTN[d.ch].replace("<a ", `<a href="${esc(PLATFORM_URL(d.ch, d.url || location.origin + "/", d.text))}" `) : ""}<button type="button" class="ghost" data-del="${i}">Delete</button></div></div>`).join("") : "<p>No saved drafts yet.</p>";
+    $("savedList").innerHTML = v.length ? v.map((d, i) => `<div class="saved"><pre>${esc(d.text)}</pre><div class="actions"><button type="button" class="cp" data-cpy="${i}">Copy</button>${openBtns(d.ch, d.url || location.origin + "/", d.text)}<button type="button" class="ghost" data-del="${i}">Delete</button></div></div>`).join("") : "<p>No saved drafts yet.</p>";
     $("savedList").querySelectorAll("[data-cpy]").forEach((b) => b.onclick = async () => { const txt = v[+b.dataset.cpy].text; try { await navigator.clipboard.writeText(txt); } catch (x) {} b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1400); });
-    $("savedList").querySelectorAll(".op.li").forEach((a) => withCopy(a, "Draft copied! Paste it in the LinkedIn box"));
-    $("savedList").querySelectorAll(".op.fb").forEach((a) => withCopy(a, "Copied! Opening Facebook..."));
+    wireCopy($("savedList"));
     $("savedList").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const a = store.get(); a.splice(+b.dataset.del, 1); store.set(a); saved(); });
   }
 

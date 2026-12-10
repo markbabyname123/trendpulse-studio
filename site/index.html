@@ -16,6 +16,7 @@
 <meta name="twitter:title" content="{{OGTITLE}}">
 <meta name="twitter:description" content="{{OGDESC}}">
 {{EXTRA_META}}
+<link rel="alternate" type="application/rss+xml" title="TrendPulse Studio: most viral stories" href="/feed.xml">
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 </head>
@@ -23,7 +24,7 @@
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a>
-    <nav><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
+    <nav><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/viral-posts/">🔥 Viral Posts</a><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
   </div>
 </header>
 
@@ -55,6 +56,8 @@
   </aside>
 </main>
 
+<!--ALERTS-->
+
 <section class="wrap seo">
   {{SEO_LISTS}}
 </section>
@@ -69,6 +72,7 @@
 
 <footer class="foot">
   <div class="wrap">
+    <div class="ind-nav foot-hubs">{{HUBNAV}}<a href="/feed.xml">RSS feed</a></div>
     <p><b>TrendPulse Studio</b> rebuilds itself every 4 hours from free public data: Google Trends, Wikipedia pageviews, Bluesky, Hacker News, Mastodon, GitHub, CoinGecko, NOAA, USGS, CPSC, FDA, FAA, NASA-related space feeds, Apple Music, Podcasts, Books and App Store charts, Wikidata, and U.S. government data. <a href="/sources/">See every source.</a></p>
     <p class="muted">Viral Score (0 to 100) is a Weighted Acceleration Score computed by plain, deterministic code: 30% engagement and rank velocity, 25% cross-source confirmation, 20% search and attention growth, 15% story freshness and 10% unusual or outlier data. No AI service is used. Not affiliated with X Corp., Google, or any source listed.</p>
   </div>
@@ -78,5 +82,6 @@
 <script src="/templates.js"></script>
 <script src="/app.js"></script>
 <script src="/share.js"></script>
+<script src="/alerts.js"></script>
 </body>
 </html>

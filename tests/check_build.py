@@ -52,4 +52,34 @@ check(n_sp >= 5 and n_wd >= 5, "at least 5 story pages with sparkline and with q
 h = json.load(open("dist/data/rank_history.json"))
 check(len(h.get("snaps", [])) >= 1, f"rank history has {len(h.get('snaps', []))} snapshot(s)")
 check(all(it.get("sb") and len(it["sb"]) == 5 for it in items.values() if it.get("sb") is not None), "score breakdowns have 5 weighted parts")
+# ---- Phase 2: hubs, viral posts, feeds, alerts box
+import xml.etree.ElementTree as ET
+hubs = ["breaking-trends", "about-to-go-viral", "on-this-day", "scientific-discoveries", "trending-apps", "trending-podcasts",
+        "trending-ai-tools", "trending-startups", "viral-business-stories", "technology-trends", "viral-posts"]
+hbad = []
+for h in hubs:
+    f = f"dist/{h}/index.html"
+    if not os.path.exists(f):
+        hbad.append("missing " + h); continue
+    t = open(f).read()
+    n = t.count('<li class="post"') if h == "viral-posts" else t.count('<li class="otd"') if h == "on-this-day" else len(set(re.findall(r'<li><span class="vs[^"]*">\d+</span> <a class="t" href="(/story/[^"]+)"', t)))
+    idx = 'content="index, follow"' in t
+    url = f"https://viralpostideas.com/{h}/"
+    if idx != (n >= 3): hbad.append(f"{h}: {n} entries but robots index={idx}")
+    if idx != (url in locs): hbad.append(f"{h}: sitemap mismatch")
+    print(f"     hub {h}: {n} entries, {'index' if idx else 'noindex'}")
+check(not hbad, "hub pages: indexable only with >= 3 live entries and sitemap matches" + ("" if not hbad else ": " + "; ".join(hbad)))
+vp = open("dist/viral-posts/index.html").read()
+check('id="pfPlat"' in vp and 'id="posts-data"' in vp and "/posts.js?v=" in vp and 'rel="noopener noreferrer"' in vp, "viral posts page has filters, data, generator script and safe outbound links")
+for fx in ["dist/feed.xml", "dist/feeds/daily.xml"] + [f"dist/feeds/{k}-{m}.xml" for k in ("business", "ai", "apps", "science", "finance") for m in (70, 80)]:
+    try:
+        r = ET.parse(fx).getroot()
+        assert r.tag == "rss" and r.find("channel/title") is not None
+    except Exception as e:
+        check(False, f"valid RSS {fx}: {e}")
+check(len(ET.parse("dist/feed.xml").getroot().findall("channel/item")) >= 10, "feed.xml parses with >= 10 items")
+ET.parse("dist/sitemap.xml")
+check(True, "sitemap.xml parses")
+check('id="alertForm"' in home and 'id="alertForm"' in mv and "/alerts.js" in home, "alerts box on / and /biggest-movers/")
+check(not any("olymarket" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.*", recursive=True) if f.endswith((".html", ".json", ".xml", ".js"))), "no Polymarket anywhere in the build")
 sys.exit(0 if ok else 1)

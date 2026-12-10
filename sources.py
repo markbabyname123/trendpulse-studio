@@ -862,6 +862,85 @@ def arxiv_ai():
     return out
 
 
+# --------------------------------------------------------------- OpenAlex: newly published, already-cited research (CC0 metadata)
+def openalex_papers():
+    since = (NOW - dt.timedelta(days=10)).strftime("%Y-%m-%d")
+    q = urllib.parse.urlencode({"filter": f"from_publication_date:{since},to_publication_date:{NOW.strftime('%Y-%m-%d')},type:article,has_doi:true",
+                                "sort": "cited_by_count:desc", "per_page": "40", "mailto": "daniel@drvstaffing.com",
+                                "select": "id,doi,display_name,publication_date,cited_by_count,primary_location,primary_topic,authorships"})
+    d = getjson("https://api.openalex.org/works?" + q, tries=2, timeout=30)
+    out, seen = [], set()
+    for w in d.get("results", []):
+        t, cites = clean(w.get("display_name"), 160), int(w.get("cited_by_count") or 0)
+        if not t or cites < 8 or t.lower() in seen or re.search(r"^(erratum|correction|retraction|editorial|preface)\b", t, re.I):
+            continue
+        seen.add(t.lower())
+        src = clean((((w.get("primary_location") or {}).get("source") or {}).get("display_name")) or "a journal", 60)
+        pt = w.get("primary_topic") or {}
+        field = clean(((pt.get("field") or {}).get("display_name")) or "", 60)
+        sub = clean(((pt.get("subfield") or {}).get("display_name")) or "", 60)
+        n_auth = len(w.get("authorships") or [])
+        days = max(1, (NOW.date() - dt.date.fromisoformat(w["publication_date"])).days) if w.get("publication_date") else 7
+        hint = ("health-longevity" if re.search(r"medicine|health|nursing|immunology|neuroscience|pharmac|biochem", field, re.I) else
+                "ai-tech" if re.search(r"computer|artificial|engineering", field, re.I) else
+                "energy-climate" if re.search(r"environment|energy|earth", field, re.I) else "space-science")
+        score = 26 + 13 * math.log10(max(cites, 2)) + min(6, 12 / days)
+        c = cand(t, w.get("doi") or w.get("id"), "OpenAlex new research", "https://openalex.org/", w.get("publication_date"),
+                 f"{cites:,} citations in {days} day{'s' if days != 1 else ''}", f"New paper in {src} ({sub or field or 'research'}), already cited {cites:,} times since {w.get('publication_date')}.",
+                 score, "paper", ctx=f"{t} {field} {sub} research study science", hint=hint)
+        c["stat"] = f"Cited {cites:,} times in its first {days} day{'s' if days != 1 else ''}"
+        out.append(c)
+        if len(out) >= 12:
+            break
+    return out
+
+
+# --------------------------------------------------------------- SEC EDGAR: major 8-K events at listed companies (public domain)
+_8K_ITEMS = {"2.01": ("completed an acquisition or sale of assets", 46), "1.03": ("filed for bankruptcy or receivership", 52),
+             "5.01": ("reported a change in control", 48), "1.01": ("signed a material definitive agreement", 34)}
+
+
+def sec_major_8k():
+    try:
+        tick = getjson("https://www.sec.gov/files/company_tickers.json", tries=2, timeout=30)
+        tickers, rank = {}, {}
+        for i, v in enumerate(tick.values()):  # first listing per company = its main (common stock) ticker and best market-value rank
+            tickers.setdefault(int(v["cik_str"]), v["ticker"])
+            rank.setdefault(int(v["cik_str"]), i)  # the file is ordered roughly by market value
+    except Exception:
+        tickers, rank = {}, {}
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    out, seen = [], set()
+    for start in (0, 100):
+        try:
+            raw = get(f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=8-K&count=100&start={start}&output=atom", tries=2, timeout=30)
+        except Exception:
+            break
+        for e in ET.fromstring(raw).findall("a:entry", ns):
+            m = re.match(r"8-K\s*-\s*(.+?)\s*\((\d+)\)", e.findtext("a:title", "", ns))
+            if not m:
+                continue
+            co, cik = m.group(1), int(m.group(2))
+            if cik not in tickers or cik in seen:
+                continue
+            items = re.findall(r"Item (\d\.\d\d)", e.findtext("a:summary", "", ns))
+            hit = next((i for i in ("1.03", "2.01", "5.01", "1.01") if i in items), None)
+            if not hit or (hit == "1.01" and rank.get(cik, 9999) > 500):  # material agreements only for the ~500 largest listed companies
+                continue
+            seen.add(cik)
+            what, base = _8K_ITEMS[hit]
+            big = rank.get(cik, 9999) < 1000
+            name = co.title().replace(" Inc", " Inc").replace("Llc", "LLC").replace("Corp", "Corp")
+            link = e.find("a:link", ns).attrib.get("href") if e.find("a:link", ns) is not None else "https://www.sec.gov/"
+            c = cand(f"{name} ({tickers[cik]}) {what}", link, "SEC EDGAR", "https://www.sec.gov/edgar/search/", iso(e.findtext("a:updated", "", ns)),
+                     f"8-K Item {hit} · ${tickers[cik]}", f"New 8-K filing on SEC EDGAR (Item {hit}): {name} {what}.", base + (10 if big else 0), "filing",
+                     ctx=f"{name} company stock {what} merger acquisition", hint=["business-startups", "investing-markets"], topic=name)
+            c["stat"] = f"${tickers[cik]} 8-K: {what}"
+            out.append(c)
+        time.sleep(0.5)
+    return sorted(out, key=lambda c: -c["score"])[:8]
+
+
 SOURCES = [
     ("Google Trends (US + 5 states)", google_trends), ("Bluesky trending topics", bluesky_trends), ("Wikipedia breakout spikes", wiki_spikes),
     ("Hacker News front page", hacker_news), ("Mastodon trending links", mastodon_links), ("GitHub breakout repos", github_breakouts),
@@ -869,5 +948,5 @@ SOURCES = [
     ("USGS earthquakes", quakes), ("NOAA severe weather alerts", noaa_alerts), ("CPSC recalls", cpsc_recalls), ("openFDA Class I recalls", fda_recalls),
     ("FAA airport delays", faa_delays), ("Apple Music / Podcasts / Books / App Store charts", apple_charts),
     ("CISA exploited vulnerabilities", cisa_kev), ("BLS jobs data", bls_jobs), ("FRED mortgage + 10-year yield", fred_series),
-    ("U.S. Treasury debt", treasury_debt), ("SEC EDGAR IPO filings", sec_ipos), ("Federal Register (significant only)", federal_register_big), ("arXiv AI papers", arxiv_ai),
+    ("U.S. Treasury debt", treasury_debt), ("SEC EDGAR IPO filings", sec_ipos), ("SEC EDGAR major 8-K events", sec_major_8k), ("OpenAlex new research", openalex_papers), ("Federal Register (significant only)", federal_register_big), ("arXiv AI papers", arxiv_ai),
 ]

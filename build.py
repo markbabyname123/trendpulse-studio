@@ -10,6 +10,7 @@ import concurrent.futures as cf, datetime as dt, hashlib, html, json, os, re, sh
 import industries as I
 import sources as S
 import enrich as E
+import phase2 as P
 
 SITE_NAME = os.environ.get("SITE_NAME", "TrendPulse Studio")
 SITE_URL = os.environ.get("SITE_URL", "https://viralpostideas.com").rstrip("/")
@@ -266,6 +267,16 @@ def main():
             c["mv"] = {k: v for k, v in mv.items() if k in ("txt", "long", "d", "from", "span", "new", "peak", "peaktxt")}
         c["stat"] = stat_line(c)
     MEM["hist"], MEM["cache"] = hist, cache
+    try:  # Phase 2 layers: viral public posts + On This Day (never fail the build over them)
+        MEM["posts"], MEM["post_status"] = P.viral_posts()
+    except Exception as e:
+        print("viral posts failed:", repr(e)[:160])
+        MEM["posts"], MEM["post_status"] = [], {}
+    try:
+        MEM["otd"] = P.on_this_day()
+    except Exception as e:
+        print("on this day failed:", repr(e)[:160])
+        MEM["otd"] = {"date": "", "events": []}
     out_ind = []
     for key, label, emoji, blurb, *_ in I.IND:
         items = sorted(buckets[key], key=lambda c: -c["score"])[:PER]
@@ -457,9 +468,163 @@ def movers_page(data, allitems, fill, upd_txt):
     first = hist.snaps[0]["t"][:10] if hist and hist.snaps else ""
     note = (f"Built from {nsn} rank snapshot{'s' if nsn != 1 else ''} taken every 4 hours since {first}; the history grows with every refresh (rolling 30 days)."
             if nsn > 1 else "Rank history starts today; climbers appear as 4-hour snapshots accumulate.")
-    p = (fill(open("site/_movers.html").read()).replace("{{BODY}}", body).replace("{{NOTE}}", esc(note)))
+    p = (fill(open("site/_movers.html").read()).replace("{{BODY}}", body).replace("{{NOTE}}", esc(note)).replace("<!--ALERTS-->", ALERTS_HTML))
     os.makedirs("dist/biggest-movers", exist_ok=True)
     open("dist/biggest-movers/index.html", "w").write(p)
+
+
+
+# ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
+HUBNAV = ('<a href="/biggest-movers/">📈 Biggest Movers</a><a href="/viral-posts/">🔥 Viral Posts</a>' +
+          "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS))
+TOPNAV = '<a href="/">Open the studio</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/viral-posts/">🔥 Viral Posts</a><a href="/sources/">Sources</a>'
+ALERTS_HTML = (
+    '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
+    '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
+    '<form id="alertForm" class="alert-form" onsubmit="return false">'
+    '<fieldset><legend>Topics</legend>' +
+    "".join(f'<label class="chk"><input type="checkbox" name="topic" value="{k}"{" checked" if k in ("business", "ai") else ""}> {esc(lab)}</label>' for k, lab, _ in P.TOPICS) +
+    '</fieldset><fieldset><legend>Minimum Viral Score</legend><label class="chk"><input type="radio" name="min" value="70" checked> 70+</label>'
+    '<label class="chk"><input type="radio" name="min" value="80"> 80+</label></fieldset>'
+    '<fieldset><legend>Frequency</legend><label class="chk"><input type="radio" name="freq" value="breaking" checked> Breaking (every refresh)</label>'
+    '<label class="chk"><input type="radio" name="freq" value="daily"> Daily digest</label></fieldset>'
+    '<button type="button" id="alertSave">Save my alert preferences</button></form>'
+    '<div id="alertOut" class="alert-out"></div>'
+    '<p class="fine">Alerts are delivered by RSS today: paste your feed link into any RSS reader or RSS-to-email service. '
+    'Email delivery from this site is not switched on yet; your choices are saved only in this browser. '
+    'All stories: <a href="/feed.xml">/feed.xml</a></p></div></section>')
+
+
+def hub_li(it):
+    extra = it.get("stat") or ""
+    mvt = (it.get("mv") or {}).get("txt")
+    xs = it.get("xs") or 1
+    tags = (f' <span class="bdg mv">{esc(mvt)}</span>' if mvt else "") + (f' <span class="bdg xs">✓ {xs} sources</span>' if xs >= 2 else "")
+    return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/story/{it["slug"]}/">{esc(it["title"])}</a>{tags}'
+            f'<span class="m">{("📈 " + esc(extra) + " · ") if extra else ""}{esc(it["metric"])} · <a href="{esc(it["url"])}" rel="noopener nofollow" target="_blank">{esc(it["source"])}</a>'
+            f'{" · " + esc(it["date"]) if it.get("date") else ""}</span></li>')
+
+
+def write_page(fill, path, title, desc, h1, intro, body, robots, footnote="", scripts=""):
+    p = (fill(open("site/_hub.html").read()).replace("{{TITLE}}", esc(title)).replace("{{DESC}}", esc(desc)).replace("{{PATH}}", path)
+         .replace("{{H1}}", h1).replace("{{INTRO}}", intro).replace("{{BODY}}", body).replace("{{ROBOTS}}", robots)
+         .replace("{{FOOTNOTE}}", footnote).replace("{{SCRIPTS}}", scripts))
+    os.makedirs(f"dist/{path}", exist_ok=True)
+    open(f"dist/{path}/index.html", "w").write(p)
+
+
+def phase2_pages(data, allitems, fill, upd):
+    """Discovery hubs, /viral-posts/, /on-this-day/, RSS feeds. Returns the URLs that are indexable (>= 3 live entries)."""
+    items = list(allitems.values())
+    ind_lab = {i["key"]: (i["emoji"] + " " + i["label"]) for i in data["industries"]}
+    upd_txt = upd.strftime("%b %d, %Y %H:%M UTC")
+    out, counts = [], {}
+    scripts = f'<script src="/hubs.js?v={upd.strftime("%Y%m%d%H%M")}"></script>'
+    for key, label, sub, intro, _, _ in P.HUBS:
+        if key == "on-this-day":
+            otd = MEM.get("otd") or {"events": []}
+            evs = otd.get("events", [])
+            body = "".join(
+                f'<li class="otd"><b class="yr">{ev["year"]}</b> <span>{esc(ev["text"])}</span> <a href="{esc(ev["url"])}" rel="noopener" target="_blank">Wikipedia ↗</a>'
+                f'<div class="hooks">' + "".join(f'<div class="hook"><span>{esc(h)}</span><button type="button" class="ghost sm" data-copy="{esc(h)}">Copy</button></div>' for h in P.otd_hooks(ev, otd["date"])) +
+                "</div></li>" for ev in evs)
+            body = f'<ol class="trend-list static otd-list">{body}</ol>' if evs else "<p>No events loaded this refresh. Check back soon.</p>"
+            n = len(evs)
+            intro_t = (f"{n} notable events that happened on {esc(otd.get('date', 'this day'))} in history, each with three ready-to-post hooks. "
+                       "History posts are evergreen engagement: anniversaries give your audience a reason to reply with what they remember.")
+            foot = '<p class="muted">Event summaries are from Wikipedia\'s "Selected anniversaries" via the Wikimedia Feed API, licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener" target="_blank">CC BY-SA 4.0</a>; each links to its Wikipedia article. Hooks are written by TrendPulse Studio.</p>'
+            title = f"On This Day ({otd.get('date', '')}): Historical Events + Ready-to-Post Hooks | TrendPulse Studio"
+            desc = f"What happened on {otd.get('date', 'this day')} in history: {n} notable events with copy-ready social media hooks. Refreshed daily."
+        else:
+            hits = P.hub_items(key, items)
+            n = len(hits)
+            movers = [it for it in hits if ((it.get("mv") or {}).get("d") or 0) > 0 or (it.get("mv") or {}).get("new")][:5]
+            srcs = {}
+            for it in hits:
+                srcs[it["source"].split(" · ")[0]] = srcs.get(it["source"].split(" · ")[0], 0) + 1
+            mix = ", ".join(f"{k} ({v})" for k, v in sorted(srcs.items(), key=lambda kv: -kv[1])[:4])
+            inds = sorted({it.get("ind") for it in hits if it.get("ind") in ind_lab})
+            top = hits[0] if hits else None
+            intro_t = esc(intro) + (f" Right now: <b>{n}</b> live stories from {esc(mix)}." if n else " Nothing qualifies this refresh; check back after the next 4-hour update.")
+            if top:
+                intro_t += f' Leading the list: <a href="/story/{top["slug"]}/">{esc(top["title"])}</a> (Viral Score {top["score"]}).'
+            body = ""
+            if movers:
+                body += '<section class="mv-sec"><h2>Top movers</h2><ol class="trend-list static">' + "".join(hub_li(it) for it in movers) + "</ol></section>"
+            if hits:
+                body += f'<section class="mv-sec"><h2>{esc(sub)}</h2><ol class="trend-list static">' + "".join(hub_li(it) for it in hits) + "</ol></section>"
+            if inds:
+                body += '<h2>Related industries</h2><div class="ind-nav">' + "".join(f'<a href="/industry/{k}/">{esc(ind_lab[k])}</a>' for k in inds) + "</div>"
+            foot = ""
+            title = f"{label.split(' ', 1)[1]}: {sub} | TrendPulse Studio"
+            desc = f"{intro} Refreshed every 4 hours with Viral Scores, rank movement and ready-to-post drafts."[:300]
+        idx = n >= P.HUB_MIN
+        counts[key] = n
+        write_page(fill, key, title, desc, label, intro_t, body, "index, follow" if idx else "noindex, follow", foot, scripts if key == "on-this-day" else "")
+        if idx:
+            out.append(f"{SITE_URL}/{key}/")
+    # ---- /viral-posts/
+    posts = MEM.get("posts") or []
+    plat = {"bluesky": "Bluesky", "mastodon": "Mastodon", "hn": "Hacker News"}
+    eng_lab = {"bluesky": ("likes", "reposts", "replies"), "mastodon": ("favorites", "boosts", "replies"), "hn": ("points", "", "comments")}
+
+    def age_t(h):
+        return f"{int(h * 60)}m ago" if h < 1 else f"{int(h)}h ago" if h < 48 else f"{int(h / 24)}d ago"
+    cards = []
+    for i, p in enumerate(posts):
+        e, lab = p["e"], eng_lab[p["p"]]
+        eng = f'{e["likes"]:,} {lab[0]}' + (f' · {e["reposts"]:,} {lab[1]}' if lab[1] else "") + f' · {e["replies"]:,} {lab[2]}'
+        cat = ind_lab.get(p["cat"], "🌐 General")
+        cards.append(f'<li class="post" data-i="{i}" data-p="{p["p"]}" data-cat="{esc(p["cat"])}"><div class="row"><span class="vs {badge(p["s"])}" title="Post Viral Score">{p["s"]}</span>'
+                     f'<div class="body"><span class="pb {p["p"]}">{plat[p["p"]]}</span> <span class="muted">{esc(p["a"])} · {age_t(p["age"])}</span>'
+                     f'<a class="t" href="{esc(p["u"])}" target="_blank" rel="noopener noreferrer">{esc(p["h"])}</a>'
+                     f'<span class="m">{eng} · ~{p["vel"]:,}/hour · {esc(cat)}</span>'
+                     f'<div class="actions"><a class="x sm" href="{esc(p["u"])}" target="_blank" rel="noopener noreferrer">View original ↗</a>'
+                     f'<button type="button" class="ghost sm dr">✍️ Draft a take / reply</button></div><div class="draftbox" hidden></div></div></div></li>')
+    cats = sorted({p["cat"] for p in posts}, key=lambda k: ind_lab.get(k, "~"))
+    filt = ('<div class="pf"><div class="tabs" id="pfPlat"><button type="button" class="on" data-v="all">All</button><button type="button" data-v="bluesky">Bluesky</button>'
+            '<button type="button" data-v="mastodon">Mastodon</button><button type="button" data-v="hn">Hacker News</button></div>'
+            '<select id="pfCat" aria-label="Topic"><option value="all">All topics</option>' + "".join(f'<option value="{esc(k)}">{esc(ind_lab.get(k, "🌐 General"))}</option>' for k in cats) +
+            '</select><select id="pfSort" aria-label="Sort"><option value="score">Most viral</option><option value="eng">Most engagement</option><option value="vel">Fastest (per hour)</option><option value="new">Newest</option></select>'
+            '<span class="muted" id="pfCount"></span></div>')
+    pdata = [{k: p[k] for k in ("p", "u", "a", "h", "e", "eng", "vel", "age", "cat", "s")} for p in posts]
+    body = filt + f'<ol class="trend-list static posts" id="postList">{"".join(cards)}</ol>' + \
+        '<script id="posts-data" type="application/json">' + json.dumps({"posts": pdata, "cats": ind_lab}, separators=(",", ":")).replace("</", "<\\/") + "</script>"
+    st = MEM.get("post_status") or {}
+    intro_t = (f"The highest-engagement public posts right now on Bluesky, Mastodon and Hacker News ({len(posts)} posts: "
+               f"{sum(1 for p in posts if p['p'] == 'bluesky')} Bluesky, {sum(1 for p in posts if p['p'] == 'mastodon')} Mastodon, {sum(1 for p in posts if p['p'] == 'hn')} Hacker News). "
+               "We show a short excerpt and the engagement counts only; open the original to read the full post. Use “Draft a take / reply” to write your own original response.")
+    foot = ('<p class="muted">Posts remain the work of their authors and are not republished here; excerpts are capped and every card links to the original. '
+            'Bluesky: public AppView "What\'s Hot" feed. Mastodon: public trending statuses from mastodon.social, mstdn.social, mastodon.online, mas.to and techhub.social. '
+            'Hacker News: front page via the public HN Search API. Post Viral Score blends total engagement and engagement per hour.</p>')
+    idx = len(posts) >= P.HUB_MIN
+    counts["viral-posts"] = len(posts)
+    write_page(fill, "viral-posts", "Viral Social Posts Right Now: Bluesky, Mastodon & Hacker News | TrendPulse Studio",
+               "The most-engaged public posts right now on Bluesky, Mastodon and Hacker News, with likes, reposts and replies per hour, filters and a one-click draft-a-take generator.",
+               "🔥 Viral Posts Right Now", intro_t, body, "index, follow" if idx else "noindex, follow", foot,
+               f'<script src="/posts.js?v={upd.strftime("%Y%m%d%H%M")}"></script>')
+    if idx:
+        out.append(f"{SITE_URL}/viral-posts/")
+    # ---- RSS: all stories, daily digest, per topic x minimum score
+    live = sorted(items, key=lambda x: -x["score"])
+    open("dist/feed.xml", "w").write(P.rss("TrendPulse Studio: most viral stories right now", f"{SITE_URL}/feed.xml",
+                                           "The most viral stories across 22 industries, refreshed every 4 hours.", live[:30], SITE_URL, why_text, upd))
+    os.makedirs("dist/feeds", exist_ok=True)
+    daily = P.rss("TrendPulse Studio: daily viral digest", f"{SITE_URL}/feeds/daily.xml", "Today's 10 most viral stories, one batch per day.", live[:10], SITE_URL, why_text, upd)
+    day = upd.strftime("%Y-%m-%d")
+    daily = re.sub(r'<guid isPermaLink="true">([^<]+)</guid>', lambda m: f'<guid isPermaLink="false">{m.group(1)}#{day}</guid>', daily)
+    open("dist/feeds/daily.xml", "w").write(daily)
+    nfeeds = 2
+    for k, lab, _ in P.TOPICS:
+        for mn in (70, 80):
+            sel = [it for it in live if P.topic_of(it, k) and it["score"] >= mn][:25]
+            open(f"dist/feeds/{k}-{mn}.xml", "w").write(P.rss(f"TrendPulse Studio alerts: {lab}, Viral Score {mn}+", f"{SITE_URL}/feeds/{k}-{mn}.xml",
+                                                              f"New {lab} stories scoring {mn}+ on TrendPulse Studio's Viral Score.", sel, SITE_URL, why_text, upd))
+            counts[f"feed:{k}-{mn}"] = len(sel)
+            nfeeds += 1
+    MEM["phase2_counts"] = counts
+    print("phase2:", counts)
+    return out
 
 
 def render(data, archive=None):
@@ -469,6 +634,7 @@ def render(data, archive=None):
     shutil.copytree("site", "dist")
     os.remove("dist/_industry.html")
     os.remove("dist/_movers.html")
+    os.remove("dist/_hub.html")
     os.makedirs("dist/data", exist_ok=True)
     with open("dist/data/trends.json", "w") as f:
         json.dump(data, f, separators=(",", ":"))
@@ -483,14 +649,15 @@ def render(data, archive=None):
            "".join(f'<section class="seo-sec"><h2><a href="/industry/{i["key"]}/">{i["emoji"]} {esc(i["label"])}</a></h2><ol>' +
                    "".join(item_li(it, i["key"]) for it in i["items"][:3]) + "</ol></section>" for i in data["industries"]))
     nsrc = sum(1 for s in data["sources"] if s["ok"])
-    rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc)}
+    rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc),
+           "{{HUBNAV}}": HUBNAV, "{{TOPNAV}}": TOPNAV, "{{ALERTS}}": ""}
 
     BUILD_ID = upd.strftime("%Y%m%d%H%M")
 
     def fill(t):
         for a, b in rep.items():
             t = t.replace(a, b)
-        for a in ("/styles.css", "/templates.js", "/app.js", "/share.js"):
+        for a in ("/styles.css", "/templates.js", "/app.js", "/share.js", "/alerts.js"):
             t = t.replace(f'"{a}"', f'"{a}?v={BUILD_ID}"')
         return t
     tpl = fill(open("site/index.html").read())
@@ -505,14 +672,16 @@ def render(data, archive=None):
             "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "TrendPulse Studio: what's going viral right now",
             "{{OGDESC}}": "Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.", "{{OGTYPE}}": "website",
             "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": ""}
+    page_alerts = ALERTS_HTML
     page = tpl
     for a, b in home.items():
         page = page.replace(a, b)
-    page = page.replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
+    page = page.replace("<!--ALERTS-->", page_alerts).replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
     open("dist/index.html", "w").write(page)
     sub = open("site/_industry.html").read()
     urls = [SITE_URL + "/", SITE_URL + "/biggest-movers/", SITE_URL + "/sources/"]
     movers_page(data, allitems, fill, upd_txt)
+    urls += phase2_pages(data, allitems, fill, upd)
     nav = "".join(f'<a href="/industry/{i["key"]}/">{i["emoji"]} {esc(i["label"])}</a>' for i in data["industries"])
     for i in data["industries"]:
         os.makedirs(f"dist/industry/{i['key']}", exist_ok=True)
@@ -593,7 +762,8 @@ def render(data, archive=None):
     n_en = sum(1 for st in allitems.values() if enriched(st))
     stats = {"updated": data["updated"], "live_stories": len(allitems), "live_enriched": n_en, "live_sparklines": n_sp, "live_wikidata": n_wd,
              "story_pages": len(keep), "indexed_story_pages": len(story_urls), "noindex_story_pages": len(thin),
-             "confirmed_2plus": sum(1 for st in allitems.values() if (st.get("xs") or 1) >= 2), "snapshots": len(hist.snaps) if hist else 0}
+             "confirmed_2plus": sum(1 for st in allitems.values() if (st.get("xs") or 1) >= 2), "snapshots": len(hist.snaps) if hist else 0, "phase2": MEM.get("phase2_counts", {}),
+             "new_sources": {x["name"]: x["items"] for x in data["sources"] if x["name"] in ("OpenAlex new research", "SEC EDGAR major 8-K events", "Apple Music / Podcasts / Books / App Store charts", "Federal Register (significant only)", "U.S. Treasury debt", "SEC EDGAR IPO filings")}}
     json.dump(stats, open("dist/data/build_stats.json", "w"), indent=1)
     print("context:", stats)
     open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
