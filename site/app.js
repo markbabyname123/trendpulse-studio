@@ -72,6 +72,18 @@
   const LI_URL = (u) => "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(u);
   // Facebook: sharer.php takes the link in u (quote is passed along but Facebook may ignore it, hence the clipboard copy on click).
   const FB_URL = (u, t) => "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(u) + "&quote=" + encodeURIComponent(t);
+  const withCopy = (a, msg) => { if (!a) return; a.addEventListener("click", async () => {
+    const ta = a.closest(".draft, .saved").querySelector("textarea, pre");
+    try { await navigator.clipboard.writeText(ta.value !== undefined ? ta.value : ta.textContent); } catch (x) { try { const r = document.createRange(); r.selectNodeContents(ta); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy"); } catch (y) {} }
+    const old = a.dataset.label || (a.dataset.label = a.textContent); a.textContent = msg;
+    clearTimeout(a._t); a._t = setTimeout(() => a.textContent = old, 3500);
+  }); };
+  const OPEN_BTN = {
+    x: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
+    linkedin: `<a class="x op li" target="_blank" rel="noopener noreferrer">Open in LinkedIn</a>`,
+    facebook: `<a class="x op fb" target="_blank" rel="noopener noreferrer">Open in Facebook</a>`,
+  };
+  const PLATFORM_URL = (ch, u, t) => ch === "x" ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : ch === "linkedin" ? LI_URL(u) : FB_URL(u, t);
   function drafts() {
     if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; return; }
     $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>`;
@@ -82,7 +94,7 @@
       return `<div class="draft" data-ch="${d.ch}"><div class="dh"><b>${esc(d.name)}</b><span class="muted">${esc(d.help)}</span></div>
         <textarea rows="${Math.min(14, text.split("\n").length + 1)}" spellcheck="true">${esc(text)}</textarea>
         <div class="dm"><span class="len"></span><span class="hk"></span></div>
-        <div class="actions"><button type="button" class="cp">Copy</button>${d.ch === "x" ? `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>` : d.ch === "linkedin" ? `<a class="x op li" target="_blank" rel="noopener noreferrer">Open LinkedIn</a>` : ""}${d.ch !== "newsletter" ? `<a class="x fb" target="_blank" rel="noopener noreferrer">Open Facebook</a>` : ""}<button type="button" class="ghost sv">Save</button></div></div>`;
+        <div class="actions"><button type="button" class="cp">Copy</button>${OPEN_BTN[d.ch] || ""}<button type="button" class="ghost sv">Save</button></div></div>`;
     }).join("");
     $("drafts").querySelectorAll(".draft").forEach((el) => {
       const ta = el.querySelector("textarea"), ch = el.dataset.ch;
@@ -90,25 +102,22 @@
         const t = ta.value, L = xLength(t);
         el.querySelector(".len").innerHTML = ch === "x" ? `<span class="${L > 280 ? "over" : ""}">${L}/280</span>${L > 280 ? " · post as a thread or trim" : ""}` : `${t.length} characters`;
         el.querySelector(".hk").textContent = ch === "x" ? `Hook score ${hook(t)}` : "";
-        const op = el.querySelector(".op"), fb = el.querySelector(".fb");
-        if (op) op.href = ch === "x" ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : LI_URL(story.url);
-        if (fb) fb.href = FB_URL(story.url, t);
+        const op = el.querySelector(".op");
+        if (op) op.href = PLATFORM_URL(ch, story.url, t);
       };
       ta.oninput = upd; upd();
-      const withCopy = (a, msg) => { if (!a) return; a.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(ta.value); } catch (x) { try { ta.select(); document.execCommand("copy"); } catch (y) {} }
-        const old = a.dataset.label || (a.dataset.label = a.textContent); a.textContent = msg;
-        clearTimeout(a._t); a._t = setTimeout(() => a.textContent = old, 3500);
-      }); };
       withCopy(el.querySelector(".op.li"), "Draft copied! Paste it in the LinkedIn box");
-      withCopy(el.querySelector(".fb"), "Copied! Opening Facebook...");
+      withCopy(el.querySelector(".op.fb"), "Copied! Opening Facebook...");
       el.querySelector(".cp").onclick = async (e) => { try { await navigator.clipboard.writeText(ta.value); } catch (x) { ta.select(); document.execCommand("copy"); } e.target.textContent = "Copied ✓"; setTimeout(() => e.target.textContent = "Copy", 1400); };
       el.querySelector(".sv").onclick = (e) => { const a = store.get(); a.unshift({ text: ta.value, at: Date.now(), ch, url: story.url }); store.set(a); saved(); e.target.textContent = "Saved ✓"; setTimeout(() => e.target.textContent = "Save", 1400); };
     });
   }
   function saved() {
     const v = store.get(); $("savedCount").textContent = v.length;
-    $("savedList").innerHTML = v.length ? v.map((d, i) => `<div class="saved"><pre>${esc(d.text)}</pre><div class="actions"><a class="x" target="_blank" rel="noopener noreferrer" href="https://x.com/intent/post?text=${encodeURIComponent(d.text)}">Open in X</a>${d.ch !== "newsletter" ? `<a class="x" target="_blank" rel="noopener noreferrer" href="${FB_URL(d.url || location.origin + "/", d.text)}">Open Facebook</a>` : ""}<button type="button" class="ghost" data-del="${i}">Delete</button></div></div>`).join("") : "<p>No saved drafts yet.</p>";
+    $("savedList").innerHTML = v.length ? v.map((d, i) => `<div class="saved"><pre>${esc(d.text)}</pre><div class="actions"><button type="button" class="cp" data-cpy="${i}">Copy</button>${OPEN_BTN[d.ch] ? OPEN_BTN[d.ch].replace("<a ", `<a href="${esc(PLATFORM_URL(d.ch, d.url || location.origin + "/", d.text))}" `) : ""}<button type="button" class="ghost" data-del="${i}">Delete</button></div></div>`).join("") : "<p>No saved drafts yet.</p>";
+    $("savedList").querySelectorAll("[data-cpy]").forEach((b) => b.onclick = async () => { const txt = v[+b.dataset.cpy].text; try { await navigator.clipboard.writeText(txt); } catch (x) {} b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1400); });
+    $("savedList").querySelectorAll(".op.li").forEach((a) => withCopy(a, "Draft copied! Paste it in the LinkedIn box"));
+    $("savedList").querySelectorAll(".op.fb").forEach((a) => withCopy(a, "Copied! Opening Facebook..."));
     $("savedList").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const a = store.get(); a.splice(+b.dataset.del, 1); store.set(a); saved(); });
   }
 

@@ -99,6 +99,12 @@ function buildDrafts(story, indKey, variant) {
   const linkedin = `${t} is everywhere right now (${m}).\n\nMost takes I'm seeing stop at the headline. Here's the part that actually matters if you work in ${ind}:\n\n1. ${s[0]}\n2. ${s[1]}\n3. ${s[2]}\n\nMy read: the next thing to watch is ${c.w}\n\nCurious how others in ${ind} are thinking about this. Where do you land?\n\n${tags}`;
   const newsletter = `${h}\n\nWhy it's trending: ${n} ${why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
 
+  const facebook = _pick([
+    `${t} is blowing up right now (${m}). 👀\n\n${n}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nThe part I'll be watching: ${c.w}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
+    `Can we talk about ${t} for a second?\n\n${spread}\n\nMy take: ${s[1]}\n\nWhether you love it or hate it, this one is worth paying attention to.\n\nAgree or disagree? Let me know in the comments 👇`,
+    `Okay, this is everywhere today: ${t}.\n\n${n}\n\nWhy it matters: ${s[2]}\n\nWhat happens next is what really counts, and I'll be keeping an eye on ${c.w}\n\nWhere do you stand on this? Tell us below 👇`,
+  ], seed);
+
   return [
     { id: "hot", ch: "x", name: "🔥 Contrarian hot take", help: "Leads with a stance. Built for quote posts.", text: hot },
     { id: "thread", ch: "x", name: "📊 Data-shock thread opener", help: "Punchy number first, then a numbered breakdown. Post the points as replies.", text: thread },
@@ -106,6 +112,7 @@ function buildDrafts(story, indKey, variant) {
     { id: "insider", ch: "x", name: "🧠 Industry insider angle", help: "Positions you as the person in your field who saw it first.", text: insider },
     { id: "alert", ch: "x", name: urgent ? "🚨 Breaking alert" : "⚡ Must-read pointer", help: "Short and shareable. Works best with the source link.", text: alert },
     { id: "li", ch: "linkedin", name: "💼 LinkedIn post", help: "Hook, three takeaways, a question. Open LinkedIn copies this draft and opens the post box with the story link; paste to finish.", text: linkedin },
+    { id: "fb", ch: "facebook", name: "📘 Facebook post", help: "Conversational hook, short paragraphs, a discussion question. Open in Facebook copies this draft so you can paste it in the post box.", text: facebook },
     { id: "nl", ch: "newsletter", name: "📰 Newsletter blurb", help: "Drop into your newsletter or Substack as-is.", text: newsletter },
   ];
 }

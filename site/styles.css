@@ -55,3 +55,7 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 @media(max-width:700px){.tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}.tabs button{flex:none}
 .brand{font-size:16px}nav{gap:10px}nav a{font-size:14px}.hero{padding-top:24px}.hero p{font-size:15px}.trend-list li .row{flex-wrap:wrap}.trend-list li .go{margin-left:52px}}
 .feed,.studio{min-width:0}.trend-list .t,.picked b{overflow-wrap:anywhere}.tools select{flex:none}.tools input{min-width:0}
+
+/* Format tabs: 4 equal tabs, 2x2 grid on phones so nothing is cut off */
+.chan{flex-wrap:wrap}.chan button{flex:1 1 auto;white-space:nowrap}
+@media(max-width:480px){.chan{display:grid;grid-template-columns:1fr 1fr;gap:6px}.chan button{width:100%;padding:8px 6px;font-size:14px}}
