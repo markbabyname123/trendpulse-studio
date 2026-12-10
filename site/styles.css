@@ -63,3 +63,17 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 .trend-list .why,.hero .why{display:block;font-size:13px;margin-top:4px;color:var(--text,#e5e7eb);line-height:1.45}.trend-list .why a,.hero .why a{color:#93c5fd}.trend-list .why i{color:var(--muted);font-style:normal;font-size:12px;margin-left:4px}
 .hero .why{font-size:15px;max-width:760px}.hero .why ul{margin:6px 0 10px;padding-left:20px}
 .trend-list .why .pvn{display:block;color:var(--muted);font-size:12px;margin:2px 0}
+
+/* Context layers: movement badges, score math, 30-day sparkline, quick facts, share card, Biggest Movers */
+.bdgs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.bdg{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;color:var(--text);background:#111a33;white-space:nowrap}
+.bdg.up{color:#4ade80;border-color:#166534}.bdg.dn{color:#f87171;border-color:#7f1d1d}.bdg.xs{color:#fbbf24;border-color:#92400e}.bdg.rk{color:#93c5fd;border-color:#1e3a8a}
+.trend-list .bdg{font-size:11px;padding:1px 8px;margin-left:4px;vertical-align:middle}
+.sbx{font-size:13px;color:var(--muted);margin:6px 0}.statline{font-size:15px;font-weight:600;margin:4px 0 8px}
+.ctx-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0;max-width:900px}
+.card-lite{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#0f1730}.card-lite h2{font-size:16px;margin:0 0 8px}
+.spark{width:100%;height:auto;max-width:420px;display:block}.spark-mini{width:96px;height:22px;vertical-align:middle;margin-left:6px}
+.ctx-stats{display:flex;flex-wrap:wrap;gap:10px 16px;font-size:13px;margin-top:6px}.facts{margin:0;display:grid;gap:6px}.facts div{display:grid;grid-template-columns:130px 1fr;gap:8px;font-size:14px}.facts dt{color:var(--muted)}.facts dd{margin:0;overflow-wrap:anywhere}
+.share-tools{margin:10px 0;border:1px dashed var(--line);border-radius:12px;padding:10px}.share-tools canvas{width:100%;height:auto;border-radius:10px;display:block;margin-bottom:8px}
+.share-tools .actions{display:flex;flex-wrap:wrap;gap:8px}.gen-label{margin-top:10px}.chan.gen button{font-size:13px}
+.movers-link{margin-top:10px}.mv-sec{margin:22px 0}.mvb{color:#4ade80}.trend-list .sbl{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+@media(max-width:480px){.chan.gen{grid-template-columns:1fr 1fr}.facts div{grid-template-columns:100px 1fr}}

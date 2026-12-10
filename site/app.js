@@ -52,15 +52,32 @@
     if (it.news && it.news.length) return `<span class="why"><b>${it.pv ? "Why it's trending" : it.news[0].fb ? "Latest news" : "Why it's trending"}:</b> ${it.pv ? `<span class="pvn">${esc(it.pv)}</span> ` : ""}${it.news.map((n) => `<a href="${esc(n.u)}" target="_blank" rel="noopener nofollow">${esc(n.h)}</a> <i>${esc(n.s)}</i>`).join("<br>")}</span>`;
     return `<span class="m">${esc(it.note)}</span>`;
   }
+  const WLAB = ["Velocity", "Cross-source", "Attention growth", "Freshness", "Outlier"], WPCT = [30, 25, 20, 15, 10];
+  const math = (it) => it.sb && it.sb.length === 5 ? it.sb.map((v, i) => `${WLAB[i]} ${v}×${WPCT[i]}%`).join(" + ") + ` = ${it.score}` : "Viral Potential Score";
+  window.TP_MATH = math;
+  function miniSpark(v) {
+    if (!v || !v.length) return "";
+    const mx = Math.max.apply(null, v) || 1, w = 96, h = 22;
+    const pts = v.map((x, i) => `${(i * (w - 2) / (v.length - 1) + 1).toFixed(1)},${(h - 2 - (x / mx) * (h - 5)).toFixed(1)}`).join(" ");
+    return `<svg class="spark-mini" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="30-day Wikipedia attention"><polyline points="${pts}" fill="none" stroke="#22d3ee" stroke-width="1.6"/></svg>`;
+  }
+  function extraChips(it) {
+    let x = "";
+    const mv = it.mv || {};
+    if (mv.txt) x += `<span class="bdg mv ${(mv.d || 0) > 0 || mv.new ? "up" : (mv.d || 0) < 0 ? "dn" : ""}" title="${esc(mv.long || "")}">${esc(mv.txt)}</span>`;
+    if ((it.xs || 1) >= 2) x += `<span class="bdg xs" title="${esc((it.xsrc || []).join(", "))}">✓ Confirmed across ${it.xs} sources</span>`;
+    if (it.sp) x += `<span class="chip" title="30-day Wikipedia pageviews${it.sps && it.sps.surge7 != null ? ", 7-day change " + it.sps.surge7 + "%" : ""}">${miniSpark(it.sp)}${it.sps && it.sps.surge7 != null ? ` ${it.sps.s7 || it.sps.surge7 + "%"} 7d` : ""}</span>`;
+    return x;
+  }
   function list() {
     const c = cur(), items = visible();
     $("blurb").innerHTML = q ? `${items.length} result${items.length === 1 ? "" : "s"} for “${esc(q)}” across all industries.` : `<b>${c.emoji} ${esc(c.label)}</b> · ${esc(c.blurb)}`;
     $("trendList").innerHTML = items.length ? items.map((it, n) => `<li data-id="${it.id}" class="${story && story.id === it.id ? "on" : ""}">
-        <div class="row"><span class="vs ${badge(it.score)}" title="Viral Potential Score">${it.score}</span>
+        <div class="row"><span class="vs ${badge(it.score)}" title="${esc(math(it))}">${it.score}</span>
         <div class="body"><button type="button" class="t">${esc(it.title)}</button>
-        <div class="chips"><span class="chip metric">${esc(it.metric)}</span><span class="chip">${(byKey[it.ind] || {}).emoji || ""} ${esc(window.IND_LABELS[it.ind] || "")}</span>${it.date ? `<span class="chip">${esc(it.date)}</span>` : ""}</div>
+        <div class="chips"><span class="chip metric">${esc(it.metric)}</span><span class="chip">${(byKey[it.ind] || {}).emoji || ""} ${esc(window.IND_LABELS[it.ind] || "")}</span>${it.date ? `<span class="chip">${esc(it.date)}</span>` : ""}${extraChips(it)}</div>
         ${whyBlock(it)}
-        <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span></div>
+        <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span>${it.sb ? `<span class="sbl">Score math: ${esc(math(it))}</span>` : ""}</div>
         <button type="button" class="go">Write posts</button></div></li>`).join("") : `<li class="empty">No stories match. Try a different word.</li>`;
     $("trendList").querySelectorAll("li[data-id]").forEach((li) => {
       const go = () => { pick(li.dataset.id, true); if (innerWidth < 900) $("studio").scrollIntoView({ behavior: "smooth" }); };
@@ -101,16 +118,23 @@
     x: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
     linkedin: `<a class="x op li" target="_blank" rel="noopener noreferrer">Open in LinkedIn</a>`,
     facebook: `<a class="x op fb" target="_blank" rel="noopener noreferrer">Open in Facebook</a>`,
+    threads: `<a class="x op th" target="_blank" rel="noopener noreferrer">Open in Threads</a>`,
+    contrarian: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
+    poll: `<a class="x op xx" target="_blank" rel="noopener noreferrer">Open in X</a>`,
   };
-  const PLATFORM_URL = (ch, u, t) => ch === "x" ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : ch === "linkedin" ? LI_URL(u) : FB_URL(u, t);
+  const XISH = { x: 1, contrarian: 1, poll: 1 };
+  const NOLINK = { newsletter: 1, hooks: 1, shorts: 1, subjects: 1, xthread: 1, poll: 1 };
+  const PLATFORM_URL = (ch, u, t) => XISH[ch] ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : ch === "threads" ? "https://www.threads.net/intent/post?text=" + encodeURIComponent(t) : ch === "linkedin" ? LI_URL(u) : FB_URL(u, t);
   function drafts() {
-    if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; return; }
+    if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; if ($("shareTools")) $("shareTools").innerHTML = ""; return; }
     $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>${story.news && story.news.length ? `<span class="m">Why it's trending: <a href="${esc(story.news[0].u)}" target="_blank" rel="noopener nofollow">${esc(story.news[0].h)}</a> (${esc(story.news[0].s)})</span>` : ""}${story.slug ? `<span class="m">Permalink: <a class="permalink" href="${storyUrl(story)}">${esc(location.host + storyUrl(story))}</a> <button type="button" class="ghost sm" id="copyLink">Copy link</button></span>` : ""}`;
+    if (story.stat) $("picked").insertAdjacentHTML("beforeend", `<span class="m"><b>📈 ${esc(story.stat)}</b></span>`);
+    window.TP_CURRENT = story; if (window.TPShare) window.TPShare.render(story);
     const cl = $("copyLink"); if (cl) cl.onclick = async () => { const u = location.origin + storyUrl(story); try { await navigator.clipboard.writeText(u); } catch (x) {} cl.textContent = "Copied ✓"; setTimeout(() => cl.textContent = "Copy link", 1400); };
     const list = buildDrafts(story, story.ind, variant).filter((d) => d.ch === channel);
     const addLink = $("addLink").checked;
     $("drafts").innerHTML = list.map((d, i) => {
-      const text = (addLink && d.ch !== "newsletter" ? d.text + "\n\n" + story.url : d.text);
+      const text = (addLink && !NOLINK[d.ch] ? d.text + "\n\n" + story.url : d.text);
       return `<div class="draft" data-ch="${d.ch}"><div class="dh"><b>${esc(d.name)}</b><span class="muted">${esc(d.help)}</span></div>
         <textarea rows="${Math.min(14, text.split("\n").length + 1)}" spellcheck="true">${esc(text)}</textarea>
         <div class="dm"><span class="len"></span><span class="hk"></span></div>
@@ -120,8 +144,8 @@
       const ta = el.querySelector("textarea"), ch = el.dataset.ch;
       const upd = () => {
         const t = ta.value, L = xLength(t);
-        el.querySelector(".len").innerHTML = ch === "x" ? `<span class="${L > 280 ? "over" : ""}">${L}/280</span>${L > 280 ? " · post as a thread or trim" : ""}` : `${t.length} characters`;
-        el.querySelector(".hk").textContent = ch === "x" ? `Hook score ${hook(t)}` : "";
+        el.querySelector(".len").innerHTML = XISH[ch] ? `<span class="${L > 280 ? "over" : ""}">${L}/280</span>${L > 280 ? " · post as a thread or trim" : ""}` : ch === "threads" ? `<span class="${t.length > 500 ? "over" : ""}">${t.length}/500</span>` : `${t.length} characters`;
+        el.querySelector(".hk").textContent = XISH[ch] ? `Hook score ${hook(t)}` : "";
         const op = el.querySelector(".op");
         if (op) op.href = PLATFORM_URL(ch, story.url, t);
       };
@@ -141,7 +165,7 @@
     $("savedList").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const a = store.get(); a.splice(+b.dataset.del, 1); store.set(a); saved(); });
   }
 
-  document.querySelectorAll("#chan button").forEach((b) => b.onclick = () => { channel = b.dataset.ch; document.querySelectorAll("#chan button").forEach((x) => x.classList.toggle("on", x === b)); drafts(); });
+  document.querySelectorAll("#chan button, #gen button").forEach((b) => b.onclick = () => { channel = b.dataset.ch; document.querySelectorAll("#chan button, #gen button").forEach((x) => x.classList.toggle("on", x === b)); drafts(); });
   $("remix").onclick = () => { variant++; drafts(); };
   $("addLink").onchange = drafts;
   $("q").oninput = (e) => { q = e.target.value.trim(); list(); };

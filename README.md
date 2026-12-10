@@ -30,7 +30,7 @@ Space & Science, Careers & Recruiting, Education & Higher Ed, E-Commerce & Retai
 | Spaceflight News API v4, Launch Library 2 | headline topic, big-launch boost |
 | USGS earthquakes, NOAA NWS alerts, FAA airport status (public domain) | magnitude/felt reports, alert counts/states, ground stops and delays |
 | CPSC recalls, openFDA Class I food and drug recalls | units, big retailers/brands, hazard severity |
-| Apple Music / Podcasts / App Store charts, Steam store charts | chart rank |
+| Apple Music / Podcasts / Books / App Store (free + paid) charts (official Apple Marketing Tools RSS) | chart rank |
 | CISA KEV (CC0) | active exploitation, ransomware use, major vendor |
 | BLS, U.S. Treasury Fiscal Data, FRED (Freddie Mac 30-yr mortgage, 10-yr Treasury) | size of the move |
 | SEC EDGAR S-1s, Federal Register (significant only), arXiv | capped low so routine filings never crowd the feed |

@@ -66,7 +66,11 @@ def heat(text):
 def cand(title, url, source, source_url, date, metric, note, score, kind, ctx="", hint=None, topic=None, weak=""):
     return {"title": clean(title, 150), "topic": clean(topic or title, 90), "url": url, "source": source, "source_url": source_url,
             "date": (date or "")[:10], "metric": clean(metric, 60), "note": clean(note, 180),
-            "score": clamp(score + heat(title)), "kind": kind, "ctx": clean(ctx, 600), "weak": clean(weak, 900), "hint": hint}
+            "score": clamp(score + heat(title)), "hb": heat(title), "kind": kind, "ctx": clean(ctx, 600), "weak": clean(weak, 900), "hint": hint}
+
+
+def norm_t(t):
+    return re.sub(r"[^a-z0-9]+", " ", str(t or "").lower()).strip()
 
 
 def iso(d):
@@ -212,6 +216,8 @@ def google_trends():
         c["title"] = clean(c["title"], 170)
         c["note"] = clean(f"{lead['h']} ({lead['s']})", 220)
         c["news"] = news
+        if wt and (norm_t(wt) in norm_t(term) or norm_t(term) in norm_t(wt)):
+            c["wtc"] = wt  # clean Wikipedia match for the 30-day attention chart + Wikidata facts
         res.append(c)
     return res
 
@@ -295,6 +301,9 @@ def wiki_spikes():
                         "https://wikimedia.org/api/rest_v1/", day.strftime("%Y-%m-%d"), f"{fmt(v)} views · {jump}",
                         f"{v:,} people read the {title} page in a single day, {jump} versus its normal traffic.", score, "spike",
                         ctx=f"{title} {d}", topic=title))
+        out[-1]["stat"] = f"Wikipedia views {jump} overnight ({fmt(v)} in one day)"
+        out[-1]["wt"] = title
+        out[-1]["ratio"] = round(ratio, 2)
     return add_wiki_news(out)
 
 
@@ -438,13 +447,27 @@ def mastodon_links():
 
 # --------------------------------------------------------------- 6. GitHub breakout repos (created this week, by stars)
 def github_breakouts():
-    since = (NOW - dt.timedelta(days=7)).strftime("%Y-%m-%d")
+    """New repos gaining stars fastest: last 7 days (stars > 150) plus a fast-rising pass over the last 48 hours (stars > 40)."""
     h = {"Accept": "application/vnd.github+json"}
     if GH_TOKEN:
         h["Authorization"] = "Bearer " + GH_TOKEN
-    d = getjson(f"https://api.github.com/search/repositories?q=created:%3E{since}+stars:%3E150&sort=stars&order=desc&per_page=40", headers=h)
+    items, seen = [], set()
+    for days, floor in ((7, 150), (2, 40)):
+        since = (NOW - dt.timedelta(days=days)).strftime("%Y-%m-%d")
+        try:
+            d = getjson(f"https://api.github.com/search/repositories?q=created:%3E{since}+stars:%3E{floor}&sort=stars&order=desc&per_page=40", headers=h, timeout=25)
+        except Exception as e:
+            if days == 7:
+                raise
+            print("GitHub fast-rising pass skipped:", repr(e)[:100])
+            continue
+        for r in d.get("items", []):
+            if r.get("full_name") not in seen:
+                seen.add(r.get("full_name"))
+                items.append(r)
+        time.sleep(1)
     out = []
-    for r in d.get("items", []):
+    for r in items:
         st, name = r.get("stargazers_count", 0), r.get("full_name", "")
         desc = clean(r.get("description"), 200)
         if re.search(r"awesome-|leak|crack|keygen|porn|nsfw|cheat|enhanced\b|xmrig|miner", name + " " + desc, re.I) or not desc:
@@ -457,6 +480,7 @@ def github_breakouts():
         out.append(cand(f"{name} hit {st:,} GitHub stars in {days} day{'s' if days != 1 else ''}", r["html_url"], "GitHub", "https://github.com/trending", iso(r["created_at"]),
                         f"{fmt(st)} stars · {fmt(st / days)}/day", f"New {lang} project, {st:,} stars in its first {days} day{'s' if days != 1 else ''}.", score, "repo",
                         ctx=f"{name} {desc} {' '.join(r.get('topics') or [])}", hint="ai-tech", topic=name.split("/")[-1]))
+        out[-1]["stat"] = f"{st:,} GitHub stars in {days} day{'s' if days != 1 else ''}"
     return out
 
 
@@ -681,31 +705,19 @@ def faa_delays():
     return out[:8]
 
 
-# --------------------------------------------------------------- 12. Steam top sellers + Apple charts (official public feeds)
-def steam_top():
-    d = getjson("https://store.steampowered.com/api/featuredcategories?cc=us&l=english")
-    out, seen = [], set()
-    for grp, label, base in (("top_sellers", "a Steam top seller", 66), ("new_releases", "a top new release on Steam", 56)):
-        for rank, it in enumerate(d.get(grp, {}).get("items", [])[:10], 1):
-            n = it.get("name", "")
-            if not n or n in seen:
-                continue
-            seen.add(n)
-            disc = it.get("discount_percent") or 0
-            out.append(cand(f"{n} is {label} right now (#{rank})", f"https://store.steampowered.com/app/{it.get('id')}/", "Steam store charts", "https://store.steampowered.com/",
-                            NOW.strftime("%Y-%m-%d"), f"#{rank} on Steam" + (f" · {disc}% off" if disc else ""), f"Ranked #{rank} on Steam's {grp.replace('_', ' ')} list today.",
-                            base - rank, "chart", ctx=f"{n} video game steam", hint="gaming-esports", topic=n))
-    return out[:12]
-
-
+# --------------------------------------------------------------- 12. Apple charts (official Apple Marketing Tools RSS feeds)
 def apple_charts():
     out = []
     feeds = [("music/most-played/15/songs", "Apple Music top songs", "entertainment-pop-culture", "song", 56),
              ("podcasts/top/15/podcasts", "Apple Podcasts top shows", "media-creator-economy", "podcast", 54),
-             ("apps/top-free/25/apps", "App Store top free apps", None, "app", 54)]
+             ("apps/top-free/25/apps", "App Store top free apps", None, "app", 54),
+             ("apps/top-paid/25/apps", "App Store top paid apps", None, "app", 48),
+             ("podcasts/top/15/podcast-episodes", "Apple Podcasts top episodes", "media-creator-economy", "episode", 50),
+             ("books/top-free/10/books", "Apple Books top free books", "media-creator-economy", "book", 46),
+             ("books/top-paid/10/books", "Apple Books top paid books", "media-creator-economy", "book", 48)]
     for path, label, hint, noun, base in feeds:
         try:
-            d = getjson(f"https://rss.marketingtools.apple.com/api/v2/us/{path}.json")
+            d = getjson(f"https://rss.marketingtools.apple.com/api/v2/us/{path}.json", timeout=20, tries=2)
         except Exception:
             continue
         for rank, r in enumerate(d["feed"]["results"], 1):
@@ -718,10 +730,11 @@ def apple_charts():
                     "food-restaurants" if re.search(r"food", genres, re.I) else "personal-finance-economy" if re.search(r"finance", genres, re.I) else None
                 if not h or rank > 15:
                     continue
-            what = f"{name} by {artist}" if noun == "song" else name
+            what = f"{name} by {artist}" if noun in ("song", "book", "episode") else name
             out.append(cand(f"{what} is #{rank} on {label.replace(' top', '')}", r.get("url") or "https://www.apple.com/", label, "https://rss.marketingtools.apple.com/",
                             NOW.strftime("%Y-%m-%d"), f"#{rank} in the U.S.", f"#{rank} on {label} in the U.S. today ({genres.split(' ')[0] if genres else noun}).",
                             base + 12 - rank, "chart", ctx=f"{name} {artist} {genres} {noun}", hint=h, topic=name))
+            out[-1]["stat"] = f"#{rank} on {label} in the U.S."
     return out
 
 
@@ -854,7 +867,7 @@ SOURCES = [
     ("Hacker News front page", hacker_news), ("Mastodon trending links", mastodon_links), ("GitHub breakout repos", github_breakouts),
     ("Crypto 24h movers (CoinGecko / CoinPaprika)", crypto_movers), ("Spaceflight News API", space_news), ("Launch Library 2", launches),
     ("USGS earthquakes", quakes), ("NOAA severe weather alerts", noaa_alerts), ("CPSC recalls", cpsc_recalls), ("openFDA Class I recalls", fda_recalls),
-    ("FAA airport delays", faa_delays), ("Steam top sellers", steam_top), ("Apple Music / Podcasts / App Store charts", apple_charts),
+    ("FAA airport delays", faa_delays), ("Apple Music / Podcasts / Books / App Store charts", apple_charts),
     ("CISA exploited vulnerabilities", cisa_kev), ("BLS jobs data", bls_jobs), ("FRED mortgage + 10-year yield", fred_series),
     ("U.S. Treasury debt", treasury_debt), ("SEC EDGAR IPO filings", sec_ipos), ("Federal Register (significant only)", federal_register_big), ("arXiv AI papers", arxiv_ai),
 ]

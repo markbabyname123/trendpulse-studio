@@ -28,16 +28,17 @@
     <tr><td>Spaceflight News API and Launch Library 2 (The Space Devs)</td><td>Space news headlines and upcoming or just-finished launches</td><td>Free public APIs. Titles, dates and links.</td></tr>
     <tr><td>USGS earthquakes, NOAA National Weather Service alerts, FAA airport status</td><td>Significant quakes, severe weather alerts, ground stops and delays</td><td>U.S. government work, public domain</td></tr>
     <tr><td>CPSC recalls and openFDA Class I food and drug recalls</td><td>Recalls of everyday products, ranked by units, retailers and hazard</td><td>Public domain / CC0</td></tr>
-    <tr><td>Apple Music, Apple Podcasts and App Store charts; Steam store charts</td><td>What's #1 in songs, podcasts, apps and games right now</td><td>Official public chart feeds. Names and ranks only.</td></tr>
+    <tr><td>Apple Music, Apple Podcasts (shows and episodes), Apple Books and App Store (free and paid) charts</td><td>What's #1 in songs, podcasts, books and apps right now</td><td>Official public chart feeds. Names and ranks only.</td></tr>
+    <tr><td>Wikimedia Pageviews API (30-day daily views) and Wikidata (quick facts)</td><td>30-day attention charts and quick facts on story pages, for subjects with an exact Wikipedia article</td><td>CC0 1.0</td></tr>
     <tr><td>CISA Known Exploited Vulnerabilities</td><td>Security flaws attackers are using right now</td><td>CC0 1.0</td></tr>
     <tr><td>BLS, U.S. Treasury Fiscal Data, FRED (Freddie Mac mortgage rate, 10-year Treasury yield)</td><td>Jobs, national debt, mortgage rates and yields</td><td>Public domain; Freddie Mac PMMS cited as the source</td></tr>
     <tr><td>SEC EDGAR, Federal Register, arXiv</td><td>Only the biggest filings, rules and AI papers (routine paperwork is filtered out)</td><td>Public domain / CC0 metadata</td></tr>
   </table>
-  <h2>How the Viral Potential Score works</h2>
-  <p>Every story gets a score from 0 to 100 based on the strongest signal its source offers: search volume (Google Trends), overnight traffic jumps (Wikipedia), post and share counts (Bluesky, Mastodon), upvotes and comments (Hacker News), stars per day (GitHub), percent moves (crypto), units and retailers (recalls), magnitude and reach (quakes, weather). Stories about broad, debate-heavy subjects get a small bonus. Scores also decay with age (about 4 points per day after the first day) and brand-new stories get a small lift, so every refresh brings fresh stories to the top. Dry routine paperwork is capped low so it never crowds out real news.</p>
+  <h2>How the Viral Score works</h2>
+  <p>Every story gets a Weighted Acceleration Score from 0 to 100, computed by plain deterministic code (no AI service): <b>30%</b> engagement and rank velocity (the strongest signal its source offers, such as searches, upvotes, shares, stars per day or chart rank, plus climbs on our own 4-hourly rank board), <b>25%</b> cross-source confirmation (the same topic showing up in two or more independent sources at once), <b>20%</b> search and attention growth (overnight traffic jumps, breakout search volume, star velocity), <b>15%</b> freshness (newer stories score higher) and <b>10%</b> unusual or outlier data (extreme jumps, multi-source spikes, recalls and alerts). Each story page shows the exact math.</p>
   <h2>Post drafts</h2>
   <p>All hooks, threads, polls, LinkedIn posts and newsletter blurbs are written by TrendPulse Studio's own templates. Source text is never copied into drafts beyond the story's headline or name. Always read the source before posting.</p>
-  <p class="muted">No source listed here endorses this site. Not affiliated with X Corp., Google, Bluesky, Y Combinator, GitHub, Apple, Valve, or any government agency.</p>
+  <p class="muted">No source listed here endorses this site. Not affiliated with X Corp., Google, Bluesky, Y Combinator, GitHub, Apple, Wikimedia, or any government agency.</p>
 </main>
 <footer class="foot"><div class="wrap"><p class="muted">TrendPulse Studio</p></div></footer>
 </body>

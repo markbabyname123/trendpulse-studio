@@ -116,14 +116,61 @@ function buildDrafts(story, indKey, variant) {
     `Okay, this is everywhere today: ${t}.\n\n${n}\n\nWhy it matters: ${s[2]}\n\nWhat happens next is what really counts, and I'll be keeping an eye on ${c.w}\n\nWhere do you stand on this? Tell us below 👇`,
   ], seed);
 
-  return [
-    { id: "hot", ch: "x", name: "🔥 Contrarian hot take", help: "Leads with a stance. Built for quote posts.", text: hot },
-    { id: "thread", ch: "x", name: "📊 Data-shock thread opener", help: "Punchy number first, then a numbered breakdown. Post the points as replies.", text: thread },
-    { id: "poll", ch: "x", name: "🗳️ Debate / poll question", help: "Engineered for replies, which is what the algorithm rewards most.", text: poll },
-    { id: "insider", ch: "x", name: "🧠 Industry insider angle", help: "Positions you as the person in your field who saw it first.", text: insider },
-    { id: "alert", ch: "x", name: urgent ? "🚨 Breaking alert" : "⚡ Must-read pointer", help: "Short and shareable. Works best with the source link.", text: alert },
-    { id: "li", ch: "linkedin", name: "💼 LinkedIn post", help: "Hook, three takeaways, a question. Open LinkedIn copies this draft and opens the post box with the story link; paste to finish.", text: linkedin },
-    { id: "fb", ch: "facebook", name: "📘 Facebook post", help: "Conversational hook, short paragraphs, a discussion question. Open in Facebook copies this draft so you can paste it in the post box.", text: facebook },
-    { id: "nl", ch: "newsletter", name: "📰 Newsletter blurb", help: "Drop into your newsletter or Substack as-is.", text: newsletter },
+  // Stat-first: every post opens with the one concrete number (rank climb, view surge, star count, chart rank) when there is one.
+  const st = story.stat || "";
+  const lead = (x) => st && x.indexOf(st) === -1 ? `📈 ${st}.\n\n${x}` : x;
+  const thread1 = st ? thread.replace(/^[^\n]*\n/, `📈 ${st}.\n`) : thread;
+  const threads = lead(_pick([
+    `${t} is everywhere right now.\n\n${nw ? `${lw === "Why" ? "Why" : "Latest news"}: ${reason}` : spread}\n\nMy take: ${s[0]}\n\nWhat's your read? 👇`,
+    `Okay, real talk about ${t}.\n\n${nw ? reason : spread}\n\n${s[1]}\n\nAre you paying attention to this one or tuning it out?`,
+  ], seed));
+  const base = [
+    { id: "hot", ch: "x", name: "🔥 Contrarian hot take", help: "Leads with a stance. Built for quote posts.", text: lead(hot) },
+    { id: "thread", ch: "x", name: "📊 Data-shock thread opener", help: "Punchy number first, then a numbered breakdown. Post the points as replies.", text: thread1 },
+    { id: "poll", ch: "x", name: "🗳️ Debate / poll question", help: "Engineered for replies, which is what the algorithm rewards most.", text: lead(poll) },
+    { id: "insider", ch: "x", name: "🧠 Industry insider angle", help: "Positions you as the person in your field who saw it first.", text: lead(insider) },
+    { id: "alert", ch: "x", name: urgent ? "🚨 Breaking alert" : "⚡ Must-read pointer", help: "Short and shareable. Works best with the source link.", text: lead(alert) },
+    { id: "th", ch: "threads", name: "🧵 Threads post", help: "Stat-first, conversational, under 500 characters. Open in Threads fills the composer.", text: threads },
+    { id: "li", ch: "linkedin", name: "💼 LinkedIn post", help: "Hook, three takeaways, a question. Open LinkedIn copies this draft and opens the post box with the story link; paste to finish.", text: lead(linkedin) },
+    { id: "fb", ch: "facebook", name: "📘 Facebook post", help: "Conversational hook, short paragraphs, a discussion question. Open in Facebook copies this draft so you can paste it in the post box.", text: lead(facebook) },
+    { id: "nl", ch: "newsletter", name: "📰 Newsletter blurb", help: "Drop into your newsletter or Substack as-is.", text: st ? `📈 ${st}\n\n${newsletter}` : newsletter },
   ];
+  return base.concat(genDrafts({ story, t, h, m, n, st, s, c, ind, nw, reason, spread, why, seed }));
+}
+
+// Zero-AI content generator: deterministic templates for hooks, contrarian takes, X threads, short-video scripts, polls and subject lines.
+function genDrafts(o) {
+  const { story, t, h, m, n, st, s, c, ind, nw, reason, spread, why, seed } = o;
+  const num = st || m;
+  const ctx = nw ? reason : (story.note || spread);
+  const short = (x, k) => (x.length > k ? x.slice(0, k - 1).replace(/\s+\S*$/, "") + "…" : x);
+  const hooks = [
+    `${num}. Here's why ${t} is suddenly everywhere.`,
+    `Nobody saw this coming: ${num}.`,
+    `${num}, and most people still haven't noticed ${t}.`,
+    `Stop scrolling: ${t} just did something big (${num}).`,
+    `If you work in ${ind}, ${num} should get your attention today.`,
+  ];
+  const contrarian = `${num}.\n\nEveryone is going to call ${t} a big deal.\n\nI think the real story is the opposite: ${s[1]}\n\nThe crowd usually overreacts to the headline and underreacts to the follow-through. Watch ${c.w}\n\nChange my mind 👇`;
+  const xt = [
+    `1/ ${num}.\n\nThat's ${t}, right now. Here's what's going on 🧵`,
+    `2/ What happened: ${short(ctx, 230)}`,
+    `3/ Why it's spreading: ${short(why, 200)}\n\nWhy it matters for ${ind}: ${short(s[0], 120)}`,
+    `4/ What I'm watching next: ${c.w}\n\nFollow for the next update. Repost the first post if this was useful.`,
+  ];
+  const shorts = `[HOOK, 0-3s] ${num}. ${t} is blowing up, and here's why.\n\n[BODY, 3-35s] ${short(ctx, 200)} ${s[0]} ${(KIND_WHY[story.kind] || KIND_WHY.news)}\n\n[TWIST, 35-40s] The part nobody is talking about: ${short(s[1], 140)}\n\n[CTA, 40-45s] Would you have seen this coming? Comment yes or no, and follow for tomorrow's biggest movers.`;
+  const poll = `${num}. Where do you land on ${t}?\n\nA) Huge deal, it changes things\nB) Overhyped, it'll fade this week\nC) Too early to call\nD) First I'm hearing of it`;
+  const subj = [
+    `${short(num, 60)}: what's behind ${short(t, 40)}`,
+    `Why everyone's talking about ${short(t, 50)} today`,
+    `${short(t, 45)}: the number you need to know`,
+  ];
+  return hooks.map((x, i) => ({ id: "hk" + i, ch: "hooks", name: `🎣 Viral hook ${i + 1} of 5`, help: "A stat-led opening line. Paste it as the first line of any post or video.", text: x }))
+    .concat([
+      { id: "ct", ch: "contrarian", name: "🙃 Contrarian take", help: "Goes against the crowd. Built for quote posts and replies.", text: contrarian },
+      { id: "xt", ch: "xthread", name: "🧵 X thread (4 posts)", help: "Post 1 first, then reply to it with posts 2-4. Each is under 280 characters.", text: xt.join("\n\n---\n\n") },
+      { id: "sh", ch: "shorts", name: "🎬 Shorts / TikTok / Reels script (30-45s)", help: "Read it to camera: hook, body, twist, call to action.", text: shorts },
+      { id: "pq", ch: "poll", name: "🗳️ Poll question (4 options)", help: "Paste the question, then add the four options in X, LinkedIn or Threads poll fields.", text: poll },
+    ])
+    .concat(subj.map((x, i) => ({ id: "sl" + i, ch: "subjects", name: `✉️ Subject line ${i + 1} of 3`, help: "Newsletter subject line. Keep the first few words; most inboxes cut after ~50 characters.", text: x })));
 }

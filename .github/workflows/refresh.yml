@@ -32,6 +32,8 @@ jobs:
         run: |
           test -s dist/index.html && test -s dist/data/trends.json
           python -c "import json;d=json.load(open('dist/data/trends.json'));ind=d['industries'];n=sum(len(i['items']) for i in ind);print('industries',len(ind),'items',n);assert len(ind)==22 and all(i['items'] for i in ind) and n>=100"
+      - name: Check pages, Biggest Movers, context blocks and SEO hygiene
+        run: python tests/check_build.py
       - name: Check the top stories are fresh (recency guard)
         run: |
           python - <<'PY'
@@ -52,6 +54,8 @@ jobs:
           (cd dist && zip -qr ../site.zip .)
           gh release view current >/dev/null 2>&1 || gh release create current --title "Current built site" --notes "Built site, refreshed automatically. Deployed by civic-sites/trendpulse-deploy.yml."
           gh release upload current site.zip --clobber
+          # carry the 4-hourly rank history + Wikipedia/Wikidata lookup cache forward to the next scheduled build
+          gh release upload current dist/data/rank_history.json dist/data/enrich_cache.json --clobber
           date -u +%FT%TZ > built-at.txt && gh release upload current built-at.txt --clobber
       - name: Keepalive (stop GitHub disabling this schedule after 60 idle days)
         if: always()
