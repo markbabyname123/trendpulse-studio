@@ -125,10 +125,19 @@ def previous():
 
 
 FRESH_FULL_DAYS = 1     # stories up to a day old keep their full score
-DECAY_PER_DAY = 4       # then lose 4 points per extra day...
-DECAY_MAX = 28          # ...down to at most -28, so month-old items can't stay pinned at the top
+DECAY_PER_DAY = 5       # then lose 5 points per extra day...
+DECAY_MAX = 35          # ...down to at most -35, so month-old items can't stay pinned at the top
+TODAY_BONUS = 6         # stories dated today get a lift over yesterday's wave (Wikipedia/Mastodon carry-over)
+MAX_AGE_DAYS = 14       # anything older is dropped outright (monthly 'data' releases excepted)
 NEW_BONUS = 4           # stories that were not in the previous published snapshot get a lift so every refresh visibly rotates
 SEEN_PENALTY = 2        # stories already shown at the last refresh slip slightly
+
+
+def age_of(c):
+    try:
+        return max(0, (S.NOW.date() - dt.date.fromisoformat(c["date"])).days)
+    except Exception:
+        return 0
 
 
 def freshen(c, prev_ids):
@@ -141,7 +150,7 @@ def freshen(c, prev_ids):
     pen = min(DECAY_MAX, DECAY_PER_DAY * max(0, age - FRESH_FULL_DAYS))
     c["age"] = max(0, age)
     cid = hashlib.sha1((c["url"] + c["title"]).encode()).hexdigest()[:10]
-    adj = -pen
+    adj = -pen + (TODAY_BONUS if age <= 0 else 0)
     if prev_ids:
         adj += -SEEN_PENALTY if cid in prev_ids else NEW_BONUS
     c["score"] = S.clamp(c["score"] + adj)
@@ -153,9 +162,8 @@ def main():
     live = sum(1 for s in status if s["ok"])
     prev = previous()
     prev_ids = {i["id"] for items in prev.values() for i in items}
-    for rows in results.values():  # recency decay + novelty before ranking/dedupe
-        for c in rows:
-            freshen(c, prev_ids)
+    for name, rows in results.items():  # recency decay + novelty before ranking/dedupe; drop stale items
+        rows[:] = [freshen(c, prev_ids) for c in rows if age_of(c) <= MAX_AGE_DAYS or c.get("kind") == "data"]
     pool, seen, sigs = [], set(), []
     stop = {"that", "this", "with", "from", "after", "over", "into", "about", "their", "they", "have", "what", "will", "your", "says", "said", "just", "more"}
     allc = sorted((c for name, _ in S.SOURCES for c in results.get(name, [])), key=lambda c: -c["score"])
@@ -201,6 +209,8 @@ def main():
         strong = lambda: sum(1 for x in buckets[k] if x["score"] >= 55)
         if strong() < 5:
             for c in S.hn_search(k, I.FILL[k], I.RX[k]):
+                if age_of(c) > MAX_AGE_DAYS:
+                    continue
                 c["sec"] = []
                 freshen(c, prev_ids)
                 words = {w for w in norm(c["title"]).split() if len(w) > 3 and w not in stop}

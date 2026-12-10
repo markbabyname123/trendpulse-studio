@@ -32,6 +32,21 @@ jobs:
         run: |
           test -s dist/index.html && test -s dist/data/trends.json
           python -c "import json;d=json.load(open('dist/data/trends.json'));ind=d['industries'];n=sum(len(i['items']) for i in ind);print('industries',len(ind),'items',n);assert len(ind)==22 and all(i['items'] for i in ind) and n>=100"
+      - name: Check the top stories are fresh (recency guard)
+        run: |
+          python - <<'PY'
+          import json, datetime as dt
+          d = json.load(open('dist/data/trends.json'))
+          seen = {}
+          for i in d['industries']:
+              for it in i['items']:
+                  seen.setdefault(it['id'], it)
+          top = sorted(seen.values(), key=lambda x: -x['score'])[:20]
+          today = dt.datetime.now(dt.timezone.utc).date()
+          fresh = sum(1 for it in top if it['date'] and (today - dt.date.fromisoformat(it['date'])).days <= 2)
+          print('top-20 stories dated within 2 days:', fresh)
+          assert fresh >= 12, 'top of the page is stale'
+          PY
       - name: Publish snapshot
         run: |
           (cd dist && zip -qr ../site.zip .)
