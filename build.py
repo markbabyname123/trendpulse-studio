@@ -180,9 +180,13 @@ def render(data):
     nsrc = sum(1 for s in data["sources"] if s["ok"])
     rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc)}
 
+    BUILD_ID = upd.strftime("%Y%m%d%H%M")
+
     def fill(t):
         for a, b in rep.items():
             t = t.replace(a, b)
+        for a in ("/styles.css", "/templates.js", "/app.js"):
+            t = t.replace(f'"{a}"', f'"{a}?v={BUILD_ID}"')
         return t
     page = fill(open("site/index.html").read()).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
     open("dist/index.html", "w").write(page)

@@ -105,7 +105,7 @@ function buildDrafts(story, indKey, variant) {
     { id: "poll", ch: "x", name: "🗳️ Debate / poll question", help: "Engineered for replies, which is what the algorithm rewards most.", text: poll },
     { id: "insider", ch: "x", name: "🧠 Industry insider angle", help: "Positions you as the person in your field who saw it first.", text: insider },
     { id: "alert", ch: "x", name: urgent ? "🚨 Breaking alert" : "⚡ Must-read pointer", help: "Short and shareable. Works best with the source link.", text: alert },
-    { id: "li", ch: "linkedin", name: "💼 LinkedIn post", help: "Hook, three takeaways, a question. Paste into LinkedIn.", text: linkedin },
+    { id: "li", ch: "linkedin", name: "💼 LinkedIn post", help: "Hook, three takeaways, a question. Open LinkedIn copies this draft and opens the post box with the story link; paste to finish.", text: linkedin },
     { id: "nl", ch: "newsletter", name: "📰 Newsletter blurb", help: "Drop into your newsletter or Substack as-is.", text: newsletter },
   ];
 }
