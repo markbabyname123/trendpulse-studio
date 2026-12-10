@@ -59,3 +59,6 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 /* Format tabs: 4 equal tabs, 2x2 grid on phones so nothing is cut off */
 .chan{flex-wrap:wrap}.chan button{flex:1 1 auto;white-space:nowrap}
 @media(max-width:480px){.chan{display:grid;grid-template-columns:1fr 1fr;gap:6px}.chan button{width:100%;padding:8px 6px;font-size:14px}}
+
+.trend-list .why,.hero .why{display:block;font-size:13px;margin-top:4px;color:var(--text,#e5e7eb);line-height:1.45}.trend-list .why a,.hero .why a{color:#93c5fd}.trend-list .why i{color:var(--muted);font-style:normal;font-size:12px;margin-left:4px}
+.hero .why{font-size:15px;max-width:760px}.hero .why ul{margin:6px 0 10px;padding-left:20px}

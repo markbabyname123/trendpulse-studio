@@ -110,9 +110,50 @@ def wiki_search_desc(term):
 
 
 # --------------------------------------------------------------- 1. Google Trends (live US breakout searches)
+_STOP = {"the", "a", "an", "of", "and", "vs", "to", "in", "on", "for", "at", "is", "s"}
+
+
+def _tokens(term):
+    return [w for w in re.findall(r"[a-z0-9]+", term.lower()) if w not in _STOP] or re.findall(r"[a-z0-9]+", term.lower())
+
+
+def _headline(title, publisher=""):
+    """Google News titles end with ' - Publisher'; drop that suffix so the headline stands alone."""
+    t = clean(title)
+    if publisher and t.endswith(" - " + publisher):
+        t = t[: -len(publisher) - 3]
+    return clean(t, 160)
+
+
+def google_news_context(term, n=2, hours=48):
+    """Free fallback for Trends topics with no news item: the newest real headlines Google News has for the topic in the last 48h.
+    Only headlines that actually mention the topic are kept, so we never attach an unrelated story."""
+    q = urllib.parse.quote(f'"{term}" when:2d')
+    try:
+        root = ET.fromstring(get(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en", tries=2, timeout=20))
+    except Exception:
+        return []
+    toks, out, seen = _tokens(term), [], set()
+    for it in root.iter("item"):
+        pub = clean(it.findtext("source") or "")
+        h = _headline(it.findtext("title") or "", pub)
+        try:
+            age = (NOW - dt.datetime.strptime(it.findtext("pubDate", ""), "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+        except Exception:
+            continue
+        low = " ".join(re.findall(r"[a-z0-9]+", h.lower()))
+        if not h or not pub or age > hours or age < -1 or h.lower() in seen or not all(re.search(r"\b" + re.escape(w), low) for w in toks):
+            continue
+        seen.add(h.lower())
+        out.append({"h": h, "s": pub, "u": clean(it.findtext("link") or ""), "fb": 1})
+        if len(out) >= n:
+            break
+    return out
+
+
 def google_trends():
     ns = {"ht": "https://trends.google.com/trending/rss"}
-    seen, out = {}, []
+    seen, out, nonews = {}, [], []
     geos = [("US", "U.S."), ("US-CA", "California"), ("US-NY", "New York"), ("US-TX", "Texas"), ("US-FL", "Florida"), ("US-IL", "Illinois")]
     for geo, place in geos:
         try:
@@ -127,23 +168,52 @@ def google_trends():
                 continue
             seen[term.lower()] = 1
             traffic = int(re.sub(r"\D", "", it.findtext("ht:approx_traffic", "0", ns)) or 0)
-            news = " ".join(clean(n.findtext("ht:news_item_title", "", ns)) for n in it.findall("ht:news_item", ns))
+            news = []  # the reporting Google itself attached to this spike: headline, publisher, direct article link
+            for n in it.findall("ht:news_item", ns):
+                src = clean(n.findtext("ht:news_item_source", "", ns))
+                h = _headline(n.findtext("ht:news_item_title", "", ns), src)
+                u = clean(n.findtext("ht:news_item_url", "", ns))
+                if h and src and u.startswith("http") and h.lower() not in [x["h"].lower() for x in news]:
+                    news.append({"h": h, "s": src, "u": u})
             try:
                 when = dt.datetime.strptime(it.findtext("pubDate", ""), "%a, %d %b %Y %H:%M:%S %z").astimezone(dt.timezone.utc).strftime("%Y-%m-%d")
             except Exception:
                 when = NOW.strftime("%Y-%m-%d")
-            wt, wd = wiki_search_desc(term)
-            nice = term.title() if term.islower() else term
             local = "" if geo == "US" else f" in {place}"
             score = 40 + 10 * math.log10(max(traffic, 100)) + (4 if geo == "US" else 0)
-            out.append(cand(f"{nice} is breaking out on Google{local}", "https://trends.google.com/trends/explore?geo=" + geo + "&date=now%201-d&q=" + urllib.parse.quote(term),
-                            "Google Trends", "https://trends.google.com/trending?geo=US", when, f"{traffic:,}+ searches{local}",
-                            f"Google search interest spiked to {traffic:,}+ searches{local} in the past day.", score, "search",
-                            ctx=f"{wt} {wd}", weak=news, topic=nice))
+            row = dict(term=term, traffic=traffic, news=news[:2], when=when, geo=geo, local=local, score=score,
+                       weak=" ".join(x["h"] for x in news))
+            (out if news else nonews).append(row)
         time.sleep(1)
+    for row in nonews[:40]:  # fallback: Google News headlines from the last 48h
+        row["news"] = google_news_context(row["term"])
+        row["weak"] = " ".join(x["h"] for x in row["news"])
+        if row["news"]:
+            out.append(row)
+        time.sleep(0.5)
+    print(f"Google Trends: {len(out)} topics with news context ({len(nonews)} needed the Google News fallback), "
+          f"{sum(1 for r in nonews if not r['news'])} skipped: no real headline found")
     if not out:
-        raise RuntimeError("Google Trends returned no items")
-    return out
+        raise RuntimeError("Google Trends returned no items with news context")
+    res, used = [], set()
+    for r in sorted(out, key=lambda r: -r["score"]):
+        term, news = r["term"], r["news"]
+        if news[0]["h"].lower() in used:  # two searches ("CPI", "CPI Report") pointing at one story: keep the bigger one
+            continue
+        used.add(news[0]["h"].lower())
+        m = re.search(r"\b" + re.escape(term) + r"\b", news[0]["h"], re.I)
+        nice = m.group(0) if m else (term.title() if term.islower() else term)
+        wt, wd = wiki_search_desc(term)
+        lead = news[0]
+        lead_in = f'"{nice}" is surging on Google. Latest news: ' if lead.get("fb") else f'Why "{nice}" is trending: '
+        c = cand(lead_in + lead["h"], "https://trends.google.com/trends/explore?geo=" + r["geo"] + "&date=now%201-d&q=" + urllib.parse.quote(term),
+                 "Google Trends", "https://trends.google.com/trending?geo=US", r["when"], f"{r['traffic']:,}+ searches{r['local']}",
+                 f"{lead['h']} ({lead['s']})", r["score"], "search", ctx=f"{wt} {wd}", weak=r["weak"], topic=nice)
+        c["title"] = clean(c["title"], 170)
+        c["note"] = clean(f"{lead['h']} ({lead['s']})", 220)
+        c["news"] = news
+        res.append(c)
+    return res
 
 
 # --------------------------------------------------------------- 2. Bluesky trending topics

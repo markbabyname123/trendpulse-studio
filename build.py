@@ -249,7 +249,7 @@ def main():
 
 
 def slim(c, key):
-    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | {"ind": c.get("ind") or key} | ({"slug": c["slug"]} if c.get("slug") else {})
+    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | ({"news": c["news"]} if c.get("news") else {}) | {"ind": c.get("ind") or key} | ({"slug": c["slug"]} if c.get("slug") else {})
 
 
 # ---------------------------------------------------------------- render
@@ -259,6 +259,26 @@ def esc(s):
 
 def badge(s):
     return "fire" if s >= 85 else "hot" if s >= 70 else "warm"
+
+
+def why_text(st):
+    """One factual sentence on why a story is trending: the real headline + publisher for Google Trends, else our fact line."""
+    nw = st.get("news")
+    if nw:
+        return f"{'Latest news' if nw[0].get('fb') else 'Why it' + chr(39) + 's trending'}: {nw[0]['h']} ({nw[0]['s']})."
+    return st["note"]
+
+
+def why_html(st):
+    nw = st.get("news")
+    if nw:
+        links = "".join(f'<li><a href="{esc(n["u"])}" rel="noopener nofollow" target="_blank">{esc(n["h"])}</a> <span class="muted">({esc(n["s"])})</span></li>' for n in nw)
+        fb = nw[0].get("fb")
+        return (f'<div class="why"><b>{"Latest news" if fb else "Why it\'s trending"}:</b> Google searches for "{esc(st.get("topic", ""))}" are surging ({esc(st["metric"])}). '
+                f'{"Recent headlines on this topic (Google News, last 48 hours):" if fb else "The coverage Google links to this spike:"}<ul>{links}</ul></div>')
+    if st.get("kind") == "search":
+        return f'<p>{esc(st["note"])} We did not capture a news article behind this spike.</p>'
+    return f'<p>{esc(st["note"])}</p>'
 
 
 def item_li(it, key):
@@ -348,10 +368,10 @@ def render(data, archive=None):
         ind = ind_by_key.get(st.get("ind")) or data["industries"][0]
         url = f"{SITE_URL}/story/{st['slug']}/"
         title = f"{st['title']} | TrendPulse Studio"
-        desc = f"{st['note']} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
+        desc = f"{why_text(st)} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
         old = "" if st["id"] in live_ids else f'<p class="muted">This story was trending on {esc(st.get("seen", ""))}. <a href="/">See what is going viral right now.</a></p>'
         hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">TrendPulse Studio</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
-                f'  <h1>{esc(st["title"])}</h1>\n  <p>{esc(st["note"])} Pick a draft style below and post about it.</p>{old}\n'
+                f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}<p>Pick a draft style below and post about it.</p>{old}\n'
                 f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">0</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
                 f'{"<span>" + esc(st["date"]) + "</span>" if st.get("date") else ""}</div>\n</section>')
         rel = [x for x in ind["items"] if x["id"] != st["id"]][:8]

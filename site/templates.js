@@ -72,34 +72,43 @@ function _pick(arr, seed) { return arr[seed % arr.length]; }
 function buildDrafts(story, indKey, variant) {
   const c = IND_COPY[indKey] || IND_COPY["ai-tech"];
   const ind = (window.IND_LABELS && window.IND_LABELS[indKey]) || "your industry";
-  const t = story.topic || story.title, h = story.title, m = story.metric || "Trending now", n = story.note || "";
+  const nw = (story.news && story.news[0]) || null;           // real headline + publisher behind a Google Trends spike
+  const reason = nw ? `${nw.h} (${nw.s})` : "";
+  const t = story.topic || story.title, h = story.title, m = story.metric || "Trending now", n = nw ? reason : (story.note || "");
   const seed = _h(story.id) + (variant || 0);
   const s = [0, 1, 2].map((i) => c.s[(seed + i) % 3]);
-  const spread = (KIND_SPREAD[story.kind] || KIND_SPREAD.news)(m);
-  const why = KIND_WHY[story.kind] || KIND_WHY.news;
+  const lw = nw && nw.fb ? "Latest news" : "Why";
+  const spread = nw ? `${lw}: ${reason}` : (KIND_SPREAD[story.kind] || KIND_SPREAD.news)(m);
+  const why = nw ? (story.news[1] ? `${nw.fb ? "More recent coverage" : "Google also links this coverage"}: ${story.news[1].h} (${story.news[1].s}).` : `${m} on Google right now.`) : (KIND_WHY[story.kind] || KIND_WHY.news);
   const tags = c.tag.map((x) => "#" + x).join(" ");
   const urgent = ["recall", "alert", "event"].includes(story.kind);
 
-  const hot = _pick([
+  const hot = nw ? _pick([
+    fit([nw.fb ? `"${t}" is surging on Google. Latest news: ${reason}` : `Why is "${t}" suddenly everywhere? ${reason}`, `?${s[0]}`]),
+    fit([`"${t}" is surging on Google. ${nw.fb ? "Latest news" : "The reason"}: ${reason}`, `?What most people are missing: ${s[0]}`]),
+  ], seed) : _pick([
     fit([`Everyone is going to talk about ${t} today.`, `Almost nobody is going to talk about what it means for ${c.aud}.`, `?${spread}`, `The real story: ${s[0]}`]),
     fit([`Hot take: ${t} is a bigger deal than the timeline thinks.`, `?${spread}`, `What most people are missing: ${s[0]}`]),
     fit([`Everyone's reacting to the headline.`, `The real story behind ${t}:`, s[0], `?${spread}`]),
     fit([`Unpopular opinion: ${t} isn't the story.`, `The story is what happens next for ${c.aud}.`, `?${s[0]}`]),
   ], seed);
   const thread = `${m}.\n\nThat's ${t}, right now.\n\nHere's the breakdown 🧵\n\n1/ What happened: ${n}\n2/ Why it's spreading: ${why}\n3/ What it means for ${ind}: ${s[0]}\n4/ What I'm watching: ${c.w}`;
-  const poll = _pick([
+  const poll = nw ? fit([`"${t}" ${nw.fb ? "is surging. Latest news" : "is trending because"}: ${reason}`, `Huge deal or overhyped?`, `?🔥 Huge deal\n🤷 Overhyped\n👀 Too early to call`]) : _pick([
     fit([`${t}: huge deal or totally overhyped?`, `?${spread}`, `I have a take, but I want yours first 👇`, `🔥 Huge deal\n🤷 Overhyped\n👀 Too early to call`]),
     fit([`Be honest: does ${t} change anything for you?`, `?${spread}`, `Reply "yes", "no", or "ask me in a month" 👇`]),
     fit([`Quick gut check on ${t}.`, `?${spread}`, `Are you:\nA) Paying close attention\nB) Ignoring it\nC) Already sick of it`, `Reply with a letter 👇`]),
   ], seed);
-  const insider = fit([`If you work in ${ind}, here's why ${t} matters this week:`, `→ ${s[0]}`, `?→ ${s[1]}`, `?Save this before your next team meeting.`]).replace(/\n\n→/g, "\n→");
+  const insider = fit([nw ? `${t} is trending (${reason}). If you work in ${ind}, here's why it matters:` : `If you work in ${ind}, here's why ${t} matters this week:`, `→ ${s[0]}`, `?→ ${s[1]}`, `?Save this before your next team meeting.`]).replace(/\n\n→/g, "\n→");
   const alert = urgent
     ? fit([`🚨 Heads up: ${h}`, `?${n}`, `Share this with someone who needs to see it today.`])
     : fit([h, `?${spread}`, `If you only read one ${ind} story today, make it this one.`]);
-  const linkedin = `${t} is everywhere right now (${m}).\n\nMost takes I'm seeing stop at the headline. Here's the part that actually matters if you work in ${ind}:\n\n1. ${s[0]}\n2. ${s[1]}\n3. ${s[2]}\n\nMy read: the next thing to watch is ${c.w}\n\nCurious how others in ${ind} are thinking about this. Where do you land?\n\n${tags}`;
-  const newsletter = `${h}\n\nWhy it's trending: ${n} ${why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
+  const linkedin = `${t} is everywhere right now (${m}).${nw ? `\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${reason}.` : ""}\n\nMost takes I'm seeing stop at the headline. Here's the part that actually matters if you work in ${ind}:\n\n1. ${s[0]}\n2. ${s[1]}\n3. ${s[2]}\n\nMy read: the next thing to watch is ${c.w}\n\nCurious how others in ${ind} are thinking about this. Where do you land?\n\n${tags}`;
+  const newsletter = `${nw ? t + " is trending on Google" : h}\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${n}${nw ? "" : " "}${nw ? "" : why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
 
-  const facebook = _pick([
+  const facebook = nw ? _pick([
+    `${t} is blowing up on Google right now (${m}). 👀\n\n${lw}: ${reason}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
+    `Can we talk about ${t}?\n\nIt's trending (${m}). ${lw === "Why" ? "Why" : "Latest news"}: ${reason}\n\nMy take: ${s[1]}\n\nAgree or disagree? Let me know in the comments 👇`,
+  ], seed) : _pick([
     `${t} is blowing up right now (${m}). 👀\n\n${n}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nThe part I'll be watching: ${c.w}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
     `Can we talk about ${t} for a second?\n\n${spread}\n\nMy take: ${s[1]}\n\nWhether you love it or hate it, this one is worth paying attention to.\n\nAgree or disagree? Let me know in the comments 👇`,
     `Okay, this is everywhere today: ${t}.\n\n${n}\n\nWhy it matters: ${s[2]}\n\nWhat happens next is what really counts, and I'll be keeping an eye on ${c.w}\n\nWhere do you stand on this? Tell us below 👇`,

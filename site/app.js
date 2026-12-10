@@ -42,11 +42,15 @@
     let items;
     if (q) {
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      items = ALL.filter((it) => { const hay = (it.title + " " + it.topic + " " + it.note + " " + it.source + " " + (window.IND_LABELS[it.ind] || "")).toLowerCase(); return words.every((w) => hay.includes(w)); });
+      items = ALL.filter((it) => { const hay = (it.title + " " + it.topic + " " + it.note + " " + ((it.news || []).map((n) => n.h).join(" ")) + " " + it.source + " " + (window.IND_LABELS[it.ind] || "")).toLowerCase(); return words.every((w) => hay.includes(w)); });
     } else items = cur().items.slice();
     if (sort === "new") items.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.score - a.score);
     else items.sort((a, b) => b.score - a.score);
     return items;
+  }
+  function whyBlock(it) {
+    if (it.news && it.news.length) return `<span class="why"><b>${it.news[0].fb ? "Latest news" : "Why it's trending"}:</b> ${it.news.map((n) => `<a href="${esc(n.u)}" target="_blank" rel="noopener nofollow">${esc(n.h)}</a> <i>${esc(n.s)}</i>`).join("<br>")}</span>`;
+    return `<span class="m">${esc(it.note)}</span>`;
   }
   function list() {
     const c = cur(), items = visible();
@@ -55,7 +59,7 @@
         <div class="row"><span class="vs ${badge(it.score)}" title="Viral Potential Score">${it.score}</span>
         <div class="body"><button type="button" class="t">${esc(it.title)}</button>
         <div class="chips"><span class="chip metric">${esc(it.metric)}</span><span class="chip">${(byKey[it.ind] || {}).emoji || ""} ${esc(window.IND_LABELS[it.ind] || "")}</span>${it.date ? `<span class="chip">${esc(it.date)}</span>` : ""}</div>
-        <span class="m">${esc(it.note)}</span>
+        ${whyBlock(it)}
         <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span></div>
         <button type="button" class="go">Write posts</button></div></li>`).join("") : `<li class="empty">No stories match. Try a different word.</li>`;
     $("trendList").querySelectorAll("li[data-id]").forEach((li) => {
@@ -101,7 +105,7 @@
   const PLATFORM_URL = (ch, u, t) => ch === "x" ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : ch === "linkedin" ? LI_URL(u) : FB_URL(u, t);
   function drafts() {
     if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; return; }
-    $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>${story.slug ? `<span class="m">Permalink: <a class="permalink" href="${storyUrl(story)}">${esc(location.host + storyUrl(story))}</a> <button type="button" class="ghost sm" id="copyLink">Copy link</button></span>` : ""}`;
+    $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>${story.news && story.news.length ? `<span class="m">Why it's trending: <a href="${esc(story.news[0].u)}" target="_blank" rel="noopener nofollow">${esc(story.news[0].h)}</a> (${esc(story.news[0].s)})</span>` : ""}${story.slug ? `<span class="m">Permalink: <a class="permalink" href="${storyUrl(story)}">${esc(location.host + storyUrl(story))}</a> <button type="button" class="ghost sm" id="copyLink">Copy link</button></span>` : ""}`;
     const cl = $("copyLink"); if (cl) cl.onclick = async () => { const u = location.origin + storyUrl(story); try { await navigator.clipboard.writeText(u); } catch (x) {} cl.textContent = "Copied ✓"; setTimeout(() => cl.textContent = "Copy link", 1400); };
     const list = buildDrafts(story, story.ind, variant).filter((d) => d.ch === channel);
     const addLink = $("addLink").checked;
