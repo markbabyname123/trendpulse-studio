@@ -124,9 +124,38 @@ def previous():
     return {}
 
 
+FRESH_FULL_DAYS = 1     # stories up to a day old keep their full score
+DECAY_PER_DAY = 4       # then lose 4 points per extra day...
+DECAY_MAX = 28          # ...down to at most -28, so month-old items can't stay pinned at the top
+NEW_BONUS = 4           # stories that were not in the previous published snapshot get a lift so every refresh visibly rotates
+SEEN_PENALTY = 2        # stories already shown at the last refresh slip slightly
+
+
+def freshen(c, prev_ids):
+    """Recency decay + novelty: volume-only scores let multi-day trends (HN front page, 7-day GitHub, 3-day Mastodon, old Bluesky topics)
+    sit on top refresh after refresh. Age is measured from the story's own date; future/blank dates count as today."""
+    try:
+        age = (S.NOW.date() - dt.date.fromisoformat(c["date"])).days
+    except Exception:
+        age = 0
+    pen = min(DECAY_MAX, DECAY_PER_DAY * max(0, age - FRESH_FULL_DAYS))
+    c["age"] = max(0, age)
+    cid = hashlib.sha1((c["url"] + c["title"]).encode()).hexdigest()[:10]
+    adj = -pen
+    if prev_ids:
+        adj += -SEEN_PENALTY if cid in prev_ids else NEW_BONUS
+    c["score"] = S.clamp(c["score"] + adj)
+    return c
+
+
 def main():
     results, status = run_sources()
     live = sum(1 for s in status if s["ok"])
+    prev = previous()
+    prev_ids = {i["id"] for items in prev.values() for i in items}
+    for rows in results.values():  # recency decay + novelty before ranking/dedupe
+        for c in rows:
+            freshen(c, prev_ids)
     pool, seen, sigs = [], set(), []
     stop = {"that", "this", "with", "from", "after", "over", "into", "about", "their", "they", "have", "what", "will", "your", "says", "said", "just", "more"}
     allc = sorted((c for name, _ in S.SOURCES for c in results.get(name, [])), key=lambda c: -c["score"])
@@ -173,6 +202,7 @@ def main():
         if strong() < 5:
             for c in S.hn_search(k, I.FILL[k], I.RX[k]):
                 c["sec"] = []
+                freshen(c, prev_ids)
                 words = {w for w in norm(c["title"]).split() if len(w) > 3 and w not in stop}
                 if norm(c["topic"])[:60] in seen or (len(words) >= 3 and any(len(words & o) / len(words | o) >= 0.45 for o in sigs)):
                     continue
@@ -184,7 +214,6 @@ def main():
                 if strong() >= 6 or len(buckets[k]) >= 10:
                     break
             time.sleep(0.5)
-    prev = previous()
     out_ind = []
     for key, label, emoji, blurb, *_ in I.IND:
         items = sorted(buckets[key], key=lambda c: -c["score"])[:PER]
