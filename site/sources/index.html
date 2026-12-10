@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Sources and Licenses | TrendPulse Studio</title>
+<meta name="description" content="Where TrendPulse Studio gets its trends, how often it refreshes, and why every source is free to use, including commercially.">
+<link rel="canonical" href="{{SITE_URL}}/sources/">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="top"><div class="wrap top-in"><a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a><nav><a href="/">Open the studio</a></nav></div></header>
+<main class="wrap page">
+  <h1>Data sources and licenses</h1>
+  <p>TrendPulse Studio refreshes on its own every few hours. Last refresh: {{UPDATED}}. We only use sources that are free and allow commercial reuse, and we show titles, dates, short facts and links rather than republishing anyone's articles.</p>
+  <table class="src">
+    <tr><th>Industry</th><th>Source</th><th>License</th></tr>
+    <tr><td>Tech &amp; AI</td><td>arXiv API, newest papers in cs.AI and cs.LG</td><td>arXiv metadata is released under CC0 1.0 (public domain dedication). Paper titles link back to arXiv.</td></tr>
+    <tr><td>Business &amp; Startups</td><td>SEC EDGAR latest Form S-1 filings; Federal Register documents from the Small Business Administration</td><td>U.S. federal government works, public domain (17 U.S.C. 105)</td></tr>
+    <tr><td>Finance &amp; Markets</td><td>U.S. Treasury Fiscal Data, Debt to the Penny; Federal Register documents from the SEC, CFPB and Treasury</td><td>Public domain</td></tr>
+    <tr><td>Real Estate</td><td>Federal Register documents from HUD and FHFA</td><td>Public domain</td></tr>
+    <tr><td>Legal &amp; Policy</td><td>Federal Register significant rules and presidential documents</td><td>Public domain</td></tr>
+    <tr><td>Marketing &amp; Creator</td><td>Federal Register documents from the FTC and FCC</td><td>Public domain</td></tr>
+    <tr><td>E-Commerce &amp; Products</td><td>U.S. Consumer Product Safety Commission recalls API</td><td>Public domain</td></tr>
+    <tr><td>Cybersecurity</td><td>CISA Known Exploited Vulnerabilities catalog (cisagov/kev-data), linked to NIST NVD</td><td>CC0 1.0 / public domain</td></tr>
+    <tr><td>Health &amp; Food</td><td>openFDA food enforcement reports</td><td>openFDA data is CC0 1.0 / public domain</td></tr>
+    <tr><td>Culture &amp; Viral</td><td>Wikimedia pageviews API, most viewed English Wikipedia articles</td><td>Pageview data is CC0 1.0. Only article names and view counts are shown.</td></tr>
+  </table>
+  <h2>How refreshing works</h2>
+  <p>A scheduled job pulls each source, keeps the ten newest items per industry, and rebuilds the site. If a source is briefly unavailable, that industry keeps its last good list until the next run.</p>
+  <h2>Writing formulas</h2>
+  <p>The post formulas and hook score are written for this site. They give you a starting draft; add your own perspective and check the facts in the source before you post.</p>
+  <p class="muted">Government agencies and Wikimedia do not endorse this site. Not affiliated with X Corp.</p>
+</main>
+<footer class="foot"><div class="wrap"><p class="muted">TrendPulse Studio</p></div></footer>
+</body>
+</html>

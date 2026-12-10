@@ -1,0 +1,43 @@
+# Rebuilds TrendPulse Studio from free, commercial-use public data and publishes the built site as the release
+# asset "current/site.zip". The deploy to Cloudflare Pages runs from markbabyname123/civic-sites
+# (trendpulse-deploy.yml), which holds the Cloudflare token, so this repo needs no secrets.
+# If too many sources are down, the build fails and the live site keeps its last published data.
+name: Refresh data and publish
+on:
+  schedule:
+    - cron: "10 */4 * * *"   # every 4 hours at :10 UTC
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths-ignore: ["README.md"]
+permissions:
+  contents: write
+  actions: write
+concurrency: { group: refresh, cancel-in-progress: false }
+env:
+  SITE_NAME: "TrendPulse Studio"
+  SITE_URL: "https://trendpulse-studio.pages.dev"
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Build site from live data
+        run: python build.py
+      - name: Check the build
+        run: |
+          test -s dist/index.html && test -s dist/data/trends.json
+          python -c "import json;d=json.load(open('dist/data/trends.json'));n=sum(len(s['items']) for s in d['sectors']);print('items',n);assert n>=60"
+      - name: Publish snapshot
+        run: |
+          (cd dist && zip -qr ../site.zip .)
+          gh release view current >/dev/null 2>&1 || gh release create current --title "Current built site" --notes "Built site, refreshed automatically. Deployed by civic-sites/trendpulse-deploy.yml."
+          gh release upload current site.zip --clobber
+          date -u +%FT%TZ > built-at.txt && gh release upload current built-at.txt --clobber
+      - name: Keepalive (stop GitHub disabling this schedule after 60 idle days)
+        if: always()
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable" || true

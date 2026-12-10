@@ -1,0 +1,28 @@
+// Twelve post formulas written for TrendPulse Studio. Each takes a story and returns a draft to edit.
+// t = story title, s = sector label, n = short fact line, src = source name.
+const FORMULAS = [
+  { id: "brief", name: "The 20-second brief", help: "Fast summary readers can repost.",
+    build: (x) => `${x.t}\n\nThe short version:\n• What: ${x.n || "new from " + x.src}\n• Who should care: anyone working in ${x.s.toLowerCase()}\n• Next: worth watching this week` },
+  { id: "headsup", name: "Heads-up alert", help: "Best for recalls, security flaws, and deadlines.",
+    build: (x) => `Heads up if you work in ${x.s.toLowerCase()}:\n\n${x.t}\n\nShare this with the one person on your team who needs to see it.` },
+  { id: "question", name: "Open question", help: "Invites replies, which lifts reach.",
+    build: (x) => `${x.t}\n\nGenuine question for people in ${x.s.toLowerCase()}:\nDoes this change anything for you, or is it noise?` },
+  { id: "three", name: "Three things I noticed", help: "A numbered list scans well on mobile.",
+    build: (x) => `Read through this so you don't have to:\n\n${x.t}\n\n3 things that stood out:\n1.\n2.\n3.` },
+  { id: "take", name: "My take", help: "Lead with a stance, then the story. Fill in your view.",
+    build: (x) => `Unpopular opinion: this matters more than people think.\n\n${x.t}\n\nHere's why:` },
+  { id: "plain", name: "Explain it simply", help: "Translate jargon for a wider audience.",
+    build: (x) => `In plain English:\n\n"${x.t}"\n\nWhat it really means for regular people:` },
+  { id: "thread", name: "Thread opener", help: "Hook for a longer thread. Add replies after posting.",
+    build: (x) => `${x.s} story most people will scroll past today:\n\n${x.t}\n\nA quick thread on what it means 🧵` },
+  { id: "data", name: "Number first", help: "Starts with the most concrete detail.",
+    build: (x) => `${x.n || x.t}\n\nThat's the detail that caught my eye in:\n${x.t}` },
+  { id: "checklist", name: "Do this today", help: "Practical steps get bookmarked.",
+    build: (x) => `${x.t}\n\nIf this touches your work, today:\n☐ Read the source\n☐ Check if it applies to you\n☐ Tell your team` },
+  { id: "before", name: "Before vs. after", help: "Contrast makes change easy to picture.",
+    build: (x) => `${x.s}, before this news: business as usual.\n\nAfter: ${x.t}\n\nThe difference is worth a minute of your attention.` },
+  { id: "watch", name: "On my radar", help: "Low-key, credible tone for professionals.",
+    build: (x) => `On my radar this week:\n\n${x.t}\n\n(Source: ${x.src})` },
+  { id: "poll", name: "Quick poll prompt", help: "Pair with X's poll option after opening the composer.",
+    build: (x) => `${x.t}\n\nQuick poll: how big a deal is this?\n🟢 Big\n🟡 Too early to tell\n🔴 Overhyped` },
+];
