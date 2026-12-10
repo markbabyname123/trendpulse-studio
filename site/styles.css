@@ -31,3 +31,27 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 .modal-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:620px;width:100%;max-height:85vh;overflow:auto;padding:18px}.modal-head{display:flex;justify-content:space-between;align-items:center}
 .saved{border-top:1px solid var(--line);padding:10px 0}.saved pre{white-space:pre-wrap;font:inherit;margin:0}
 .foot{border-top:1px solid var(--line);padding:18px 0;font-size:14px}
+/* v2: viral feed */
+.stats{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px;font-size:14px;color:var(--muted)}.stats b{color:var(--text)}
+.tools{display:flex;gap:8px;margin:4px 0 8px}.tools input{flex:1;background:#0d1426;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}.tools select{width:auto}
+.tabs{max-height:none}.tabs button small{opacity:.7;font-size:11px;margin-left:2px}
+.trend-list li .row{display:flex;gap:12px;align-items:flex-start}.trend-list li .body{flex:1;min-width:0}
+.trend-list li .go{padding:6px 10px;font-size:13px;white-space:nowrap;align-self:center}
+.trend-list li.empty{color:var(--muted)}
+.vs{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:40px;border-radius:10px;font-weight:800;font-size:16px;flex:none;color:#06111a}
+.vs.fire{background:linear-gradient(135deg,#f97316,#ef4444)}.vs.hot{background:linear-gradient(135deg,#fbbf24,#f97316)}.vs.warm{background:#334155;color:var(--text)}
+.picked .vs{min-width:30px;height:30px;font-size:13px;margin-right:6px;vertical-align:middle}
+.seo-sec .vs,.page .vs{min-width:30px;height:24px;font-size:12px;border-radius:6px;margin-right:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--muted)}.chip.metric{color:#fde68a;border-color:#a16207}
+.chan{display:flex;gap:6px;margin:14px 0 8px}.chan button{flex:1;background:transparent;color:var(--muted);border:1px solid var(--line);padding:7px 8px;font-size:14px}.chan button.on{background:var(--acc);color:#06111a;border-color:var(--acc)}
+.opts{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px}.sm{padding:5px 10px;font-size:13px}
+.draft{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;background:#0f1730}.dh{display:flex;flex-direction:column;margin-bottom:6px}.dh .muted{font-size:12px}
+.draft textarea{min-height:120px;font-size:14px}.dm{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.draft .actions{margin-top:8px}.draft .actions button,.draft .actions .x{padding:6px 12px;font-size:14px}
+.card{max-height:calc(100vh - 90px);overflow:auto}
+.ind-nav{display:flex;flex-wrap:wrap;gap:8px}.ind-nav a{border:1px solid var(--line);border-radius:999px;padding:5px 12px;text-decoration:none;color:var(--text);font-size:14px}
+.page .trend-list.static li .m{display:block}
+@media(max-width:900px){.card{position:static;max-height:none}}
+@media(max-width:700px){.tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}.tabs button{flex:none}
+.brand{font-size:16px}nav{gap:10px}nav a{font-size:14px}.hero{padding-top:24px}.hero p{font-size:15px}.trend-list li .row{flex-wrap:wrap}.trend-list li .go{margin-left:52px}}
+.feed,.studio{min-width:0}.trend-list .t,.picked b{overflow-wrap:anywhere}.tools select{flex:none}.tools input{min-width:0}

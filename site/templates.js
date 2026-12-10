@@ -1,28 +1,111 @@
-// Twelve post formulas written for TrendPulse Studio. Each takes a story and returns a draft to edit.
-// t = story title, s = sector label, n = short fact line, src = source name.
-const FORMULAS = [
-  { id: "brief", name: "The 20-second brief", help: "Fast summary readers can repost.",
-    build: (x) => `${x.t}\n\nThe short version:\n• What: ${x.n || "new from " + x.src}\n• Who should care: anyone working in ${x.s.toLowerCase()}\n• Next: worth watching this week` },
-  { id: "headsup", name: "Heads-up alert", help: "Best for recalls, security flaws, and deadlines.",
-    build: (x) => `Heads up if you work in ${x.s.toLowerCase()}:\n\n${x.t}\n\nShare this with the one person on your team who needs to see it.` },
-  { id: "question", name: "Open question", help: "Invites replies, which lifts reach.",
-    build: (x) => `${x.t}\n\nGenuine question for people in ${x.s.toLowerCase()}:\nDoes this change anything for you, or is it noise?` },
-  { id: "three", name: "Three things I noticed", help: "A numbered list scans well on mobile.",
-    build: (x) => `Read through this so you don't have to:\n\n${x.t}\n\n3 things that stood out:\n1.\n2.\n3.` },
-  { id: "take", name: "My take", help: "Lead with a stance, then the story. Fill in your view.",
-    build: (x) => `Unpopular opinion: this matters more than people think.\n\n${x.t}\n\nHere's why:` },
-  { id: "plain", name: "Explain it simply", help: "Translate jargon for a wider audience.",
-    build: (x) => `In plain English:\n\n"${x.t}"\n\nWhat it really means for regular people:` },
-  { id: "thread", name: "Thread opener", help: "Hook for a longer thread. Add replies after posting.",
-    build: (x) => `${x.s} story most people will scroll past today:\n\n${x.t}\n\nA quick thread on what it means 🧵` },
-  { id: "data", name: "Number first", help: "Starts with the most concrete detail.",
-    build: (x) => `${x.n || x.t}\n\nThat's the detail that caught my eye in:\n${x.t}` },
-  { id: "checklist", name: "Do this today", help: "Practical steps get bookmarked.",
-    build: (x) => `${x.t}\n\nIf this touches your work, today:\n☐ Read the source\n☐ Check if it applies to you\n☐ Tell your team` },
-  { id: "before", name: "Before vs. after", help: "Contrast makes change easy to picture.",
-    build: (x) => `${x.s}, before this news: business as usual.\n\nAfter: ${x.t}\n\nThe difference is worth a minute of your attention.` },
-  { id: "watch", name: "On my radar", help: "Low-key, credible tone for professionals.",
-    build: (x) => `On my radar this week:\n\n${x.t}\n\n(Source: ${x.src})` },
-  { id: "poll", name: "Quick poll prompt", help: "Pair with X's poll option after opening the composer.",
-    build: (x) => `${x.t}\n\nQuick poll: how big a deal is this?\n🟢 Big\n🟡 Too early to tell\n🔴 Overhyped` },
-];
+// TrendPulse Studio post generator. Every line here was written for this site; nothing is copied from the source stories.
+// Each story becomes X posts (hot take, data-shock thread, debate poll, insider angle, alert), a LinkedIn post and a newsletter blurb.
+const IND_COPY = {
+  "ai-tech": { aud: "anyone building with AI", tag: ["AI", "Tech"], s: ["The tools your competitors use next quarter are getting decided right now.", "Every AI headline is really a story about who controls distribution.", "The gap between people who experiment and people who wait is getting wider every week."], w: "whether the hype survives contact with real users over the next 30 days." },
+  "business-startups": { aud: "founders and operators", tag: ["Startups", "Business"], s: ["Moves like this quietly reset what investors expect from everyone else.", "The playbook that worked two years ago is getting rewritten in public.", "Somebody is going to build a company off the back of this. Probably soon."], w: "who copies this move first, and who gets caught flat-footed." },
+  "investing-markets": { aud: "anyone with money in the market", tag: ["Investing", "Markets"], s: ["Markets price in the story long before most people finish reading the headline.", "This is the kind of number that changes how big money positions for next quarter.", "Retail investors usually hear about this after the move. Not this time."], w: "how the market reacts at the next open, and whether the move holds." },
+  "crypto-web3": { aud: "anyone holding crypto", tag: ["Crypto", "Bitcoin"], s: ["Moves this fast are where fortunes get made and wiped out in the same week.", "Attention is the real currency in crypto, and this is where it's flowing today.", "Every big run starts with a chart that looks exactly like this. So does every dump."], w: "whether volume confirms the move or it fades by the weekend." },
+  "real-estate-housing": { aud: "buyers, renters and homeowners", tag: ["RealEstate", "Housing"], s: ["Housing stories hit people where they live. Literally.", "One number like this can add or erase hundreds of dollars from a monthly payment.", "Buyers, sellers and renters are all reading the same headline and reaching opposite conclusions."], w: "what happens to buyer demand heading into spring." },
+  "personal-finance-economy": { aud: "anyone who pays bills", tag: ["Economy", "PersonalFinance"], s: ["This shows up in your paycheck, your groceries or your rent before it shows up in the news.", "The official number and how people actually feel about the economy rarely match. This is why.", "Small macro shifts like this decide whether raises, layoffs or price hikes come next."], w: "the next data release, which will either confirm this or flip it." },
+  "health-longevity": { aud: "anyone trying to stay healthy", tag: ["Health", "Longevity"], s: ["Health news spreads fast because everyone has a body and an opinion.", "The headline is the easy part. What it means for your actual routine is the useful part.", "This is going to come up at somebody's dinner table this week. Be the one who read the source."], w: "what doctors and researchers say once the first wave of hot takes passes." },
+  "consumer-products-recalls": { aud: "every parent and shopper", tag: ["Recall", "ProductSafety"], s: ["There is a real chance someone you know has this in their home right now.", "Recalls only work if people actually hear about them. Most never do.", "Check the model number before you assume it isn't yours."], w: "whether more brands or retailers get pulled into this." },
+  "cybersecurity-privacy": { aud: "anyone with a password", tag: ["CyberSecurity", "Privacy"], s: ["If it's being exploited in the wild, attackers aren't waiting for your patch cycle.", "Most breaches start with something that sounded boring the day it was announced.", "Your data is only as safe as the weakest company holding it."], w: "how fast vendors patch, and who gets hit before they do." },
+  "legal-policy": { aud: "anyone paying attention to the rules", tag: ["Law", "Policy"], s: ["Rulings and policy fights like this set the rules everyone else plays by for years.", "The headline says one thing. The second-order effects say something much bigger.", "Whatever side you're on, this one is going to be cited for a long time."], w: "the next court date, vote or deadline, because that's when it gets real." },
+  "sports-athletics": { aud: "sports fans", tag: ["Sports"], s: ["This is the kind of moment fans will still be arguing about next season.", "Search spikes like this only happen when something genuinely surprising went down.", "Every hot take you'll see today is either going to age perfectly or terribly."], w: "the next game, because that's where this narrative gets confirmed or buried." },
+  "entertainment-pop-culture": { aud: "pop culture fans", tag: ["PopCulture", "Entertainment"], s: ["Pop culture moments like this become memes, then marketing campaigns, then history.", "When millions look something up at once, the internet is telling you what it cares about.", "Every brand's social team is deciding right now whether to jump on this."], w: "how long the conversation lasts once the first wave of memes is done." },
+  "gaming-esports": { aud: "gamers", tag: ["Gaming"], s: ["Gamers vote with their wallets, and the charts don't lie.", "What sells this week tells you exactly what studios will chase for the next two years.", "Every big gaming trend starts in the top sellers list before the press catches on."], w: "whether player counts hold after launch week." },
+  "autos-evs": { aud: "drivers", tag: ["EV", "Cars"], s: ["Cars are the second-biggest purchase most people ever make. Stories like this move that decision.", "The EV and self-driving race is getting decided by moments exactly like this one.", "This affects what's on dealer lots, what it costs, and what's safe to drive."], w: "how dealers, regulators and rivals respond in the next few weeks." },
+  "travel-aviation": { aud: "anyone with a trip planned", tag: ["Travel", "Aviation"], s: ["Travel disruptions ripple across the whole country within hours.", "If you're flying this week, this is the stuff that decides whether you make your connection.", "Airlines and airports hate when this kind of story goes viral. Passengers love it."], w: "whether delays spread to other hubs as the day goes on." },
+  "food-restaurants": { aud: "anyone who eats", tag: ["Food", "Restaurants"], s: ["Food stories spread fast because everyone has strong opinions about what's on their plate.", "If it's in grocery stores or restaurants, check before you assume you're fine.", "What people eat, and what they stop eating, moves entire industries."], w: "whether this spreads to other brands, chains or stores." },
+  "energy-climate": { aud: "anyone affected by the weather", tag: ["Climate", "Energy"], s: ["When nature makes the news, millions of people's plans change at once.", "This is what energy and climate data looks like when it stops being abstract.", "Stories like this are why insurance, utility bills and building codes keep changing."], w: "how the situation develops over the next 24 to 48 hours." },
+  "space-science": { aud: "anyone who loves a good 'wait, what?' moment", tag: ["Space", "Science"], s: ["Science stories go viral when they make the universe feel a little stranger than we thought.", "The tech behind moments like this ends up in everyday products a decade later.", "Every big discovery starts as a headline most people scroll past."], w: "what the next data release or launch attempt reveals." },
+  "careers-recruiting": { aud: "anyone with a job, or looking for one", tag: ["Careers", "Hiring"], s: ["Workplace stories spread because everyone has lived some version of them.", "This changes how hiring managers and candidates both behave over the next few months.", "The job market rewards people who see shifts like this early."], w: "whether other employers follow, and what it does to hiring." },
+  "education-higher-ed": { aud: "students, parents and educators", tag: ["Education", "HigherEd"], s: ["Education decisions made now shape careers for the next 20 years.", "Parents, students and schools are all reading this and drawing very different conclusions.", "The cost, value and future of a degree are all on the table in stories like this."], w: "how schools, regulators and families respond before the next semester." },
+  "ecommerce-retail": { aud: "shoppers and sellers", tag: ["Retail", "Ecommerce"], s: ["What tops the charts this week tells you where consumer attention (and money) is going.", "Retail moves like this change prices, shipping and what shows up in your cart.", "Brands are watching this closely, and so should anyone who sells online."], w: "whether it lasts past the holiday shopping rush." },
+  "media-creator-economy": { aud: "creators and media people", tag: ["CreatorEconomy", "Media"], s: ["Attention is the most valuable asset on the internet, and this is where it's flowing.", "Every platform shift creates a new class of winners. Usually the early ones.", "The creators who win next year are paying attention to stories exactly like this."], w: "how platforms and audiences react in the next week." },
+};
+
+const KIND_SPREAD = {
+  search: (m) => `Search interest just exploded: ${m}.`,
+  social: (m) => `${m}, and climbing.`,
+  spike: (m) => `${m}. That kind of jump only happens when something big just broke.`,
+  community: (m) => `${m} from one of the toughest crowds on the internet.`,
+  repo: (m) => `${m}. Developers vote with stars, and this one is getting buried in them.`,
+  market: (m) => `${m}. Traders noticed.`,
+  recall: (m) => `${m}. Most people who own one will never hear about it.`,
+  event: (m) => `${m}. Happening right now.`,
+  alert: (m) => `${m}. Attackers aren't waiting.`,
+  data: (m) => `${m}. The latest official number.`,
+  chart: (m) => `${m}. The charts don't lie.`,
+  news: (m) => `${m}.`, filing: (m) => `${m}.`, paper: (m) => `${m}.`,
+};
+
+const KIND_WHY = {
+  search: "When this many people Google the same thing at once, something just happened that they didn't see coming.",
+  social: "It jumped from a few posts to a full-blown conversation in hours.",
+  spike: "People are rushing to look it up, which means the news cycle just caught up to it.",
+  community: "The comment section is a full-on debate, and that's what pushes a story into everyone's feed.",
+  repo: "Developers are starring and forking it faster than almost anything else on GitHub this week.",
+  market: "Big percentage moves pull in traders, skeptics and FOMO all at once.",
+  recall: "It's an everyday product, it's sold widely, and the fix depends on people actually hearing about it.",
+  event: "It's live, it's affecting real people, and the updates keep coming.",
+  alert: "Security teams are scrambling, and everyone else is about to find out why.",
+  data: "It's a hard number that hits people's wallets, and everyone has an opinion about what it means.",
+  chart: "It's climbing the charts, which means millions of people already chose it.",
+  news: "It's the story people in this space are passing around today.",
+  filing: "Official documents like this are where the real details show up first.",
+  paper: "Researchers are already arguing about what it means.",
+};
+
+// Join blocks with blank lines, dropping optional blocks (marked with a leading "?") until the post fits X's limit with a link.
+function fit(blocks, max) {
+  max = max || 252;
+  let b = blocks.slice();
+  const txt = () => b.map((x) => x.replace(/^\?/, "")).join("\n\n");
+  for (let i = b.length - 1; i >= 0 && txt().length > max; i--) if (b[i].startsWith("?")) b.splice(i, 1);
+  return txt();
+}
+
+function _h(str) { let h = 0; for (const c of String(str)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function _pick(arr, seed) { return arr[seed % arr.length]; }
+
+function buildDrafts(story, indKey, variant) {
+  const c = IND_COPY[indKey] || IND_COPY["ai-tech"];
+  const ind = (window.IND_LABELS && window.IND_LABELS[indKey]) || "your industry";
+  const t = story.topic || story.title, h = story.title, m = story.metric || "Trending now", n = story.note || "";
+  const seed = _h(story.id) + (variant || 0);
+  const s = [0, 1, 2].map((i) => c.s[(seed + i) % 3]);
+  const spread = (KIND_SPREAD[story.kind] || KIND_SPREAD.news)(m);
+  const why = KIND_WHY[story.kind] || KIND_WHY.news;
+  const tags = c.tag.map((x) => "#" + x).join(" ");
+  const urgent = ["recall", "alert", "event"].includes(story.kind);
+
+  const hot = _pick([
+    fit([`Everyone is going to talk about ${t} today.`, `Almost nobody is going to talk about what it means for ${c.aud}.`, `?${spread}`, `The real story: ${s[0]}`]),
+    fit([`Hot take: ${t} is a bigger deal than the timeline thinks.`, `?${spread}`, `What most people are missing: ${s[0]}`]),
+    fit([`Everyone's reacting to the headline.`, `The real story behind ${t}:`, s[0], `?${spread}`]),
+    fit([`Unpopular opinion: ${t} isn't the story.`, `The story is what happens next for ${c.aud}.`, `?${s[0]}`]),
+  ], seed);
+  const thread = `${m}.\n\nThat's ${t}, right now.\n\nHere's the breakdown 🧵\n\n1/ What happened: ${n}\n2/ Why it's spreading: ${why}\n3/ What it means for ${ind}: ${s[0]}\n4/ What I'm watching: ${c.w}`;
+  const poll = _pick([
+    fit([`${t}: huge deal or totally overhyped?`, `?${spread}`, `I have a take, but I want yours first 👇`, `🔥 Huge deal\n🤷 Overhyped\n👀 Too early to call`]),
+    fit([`Be honest: does ${t} change anything for you?`, `?${spread}`, `Reply "yes", "no", or "ask me in a month" 👇`]),
+    fit([`Quick gut check on ${t}.`, `?${spread}`, `Are you:\nA) Paying close attention\nB) Ignoring it\nC) Already sick of it`, `Reply with a letter 👇`]),
+  ], seed);
+  const insider = fit([`If you work in ${ind}, here's why ${t} matters this week:`, `→ ${s[0]}`, `?→ ${s[1]}`, `?Save this before your next team meeting.`]).replace(/\n\n→/g, "\n→");
+  const alert = urgent
+    ? fit([`🚨 Heads up: ${h}`, `?${n}`, `Share this with someone who needs to see it today.`])
+    : fit([h, `?${spread}`, `If you only read one ${ind} story today, make it this one.`]);
+  const linkedin = `${t} is everywhere right now (${m}).\n\nMost takes I'm seeing stop at the headline. Here's the part that actually matters if you work in ${ind}:\n\n1. ${s[0]}\n2. ${s[1]}\n3. ${s[2]}\n\nMy read: the next thing to watch is ${c.w}\n\nCurious how others in ${ind} are thinking about this. Where do you land?\n\n${tags}`;
+  const newsletter = `${h}\n\nWhy it's trending: ${n} ${why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
+
+  return [
+    { id: "hot", ch: "x", name: "🔥 Contrarian hot take", help: "Leads with a stance. Built for quote posts.", text: hot },
+    { id: "thread", ch: "x", name: "📊 Data-shock thread opener", help: "Punchy number first, then a numbered breakdown. Post the points as replies.", text: thread },
+    { id: "poll", ch: "x", name: "🗳️ Debate / poll question", help: "Engineered for replies, which is what the algorithm rewards most.", text: poll },
+    { id: "insider", ch: "x", name: "🧠 Industry insider angle", help: "Positions you as the person in your field who saw it first.", text: insider },
+    { id: "alert", ch: "x", name: urgent ? "🚨 Breaking alert" : "⚡ Must-read pointer", help: "Short and shareable. Works best with the source link.", text: alert },
+    { id: "li", ch: "linkedin", name: "💼 LinkedIn post", help: "Hook, three takeaways, a question. Paste into LinkedIn.", text: linkedin },
+    { id: "nl", ch: "newsletter", name: "📰 Newsletter blurb", help: "Drop into your newsletter or Substack as-is.", text: newsletter },
+  ];
+}

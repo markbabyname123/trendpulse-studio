@@ -1,222 +1,145 @@
 #!/usr/bin/env python3
-"""Builds TrendPulse Studio from free public data that allows commercial use.
+"""Builds TrendPulse Studio: the most viral stories of the moment across 22 industries, from free, keyless public sources.
 
-Every source here is U.S. federal government work (public domain) or published under CC0.
-Only titles, dates, links and short factual fields are used; no third-party prose is republished
-except U.S. government text, which is public domain. If one source is down, that sector keeps the
-items from the last published build so the site never goes blank.
+Sources live in sources.py, industries in industries.py. Every source is free to call without an API key. Only titles,
+names, numbers, dates and links are kept; all summary lines, scores and post drafts are written by this site. If a source
+fails, the rest still build. If an industry comes up thin, it is topped up from a matching Hacker News search and then from
+the last published build, so no industry is ever empty.
 """
-import datetime as dt, html, json, os, re, shutil, sys, time, urllib.parse, urllib.request
-import xml.etree.ElementTree as ET
+import concurrent.futures as cf, datetime as dt, hashlib, html, json, os, re, shutil, sys, time, urllib.parse
+import industries as I
+import sources as S
 
 SITE_NAME = os.environ.get("SITE_NAME", "TrendPulse Studio")
 SITE_URL = os.environ.get("SITE_URL", "https://trendpulse-studio.pages.dev").rstrip("/")
-UA = "TrendPulseStudio/1.0 (+https://trendpulse-studio.pages.dev; daniel@drvstaffing.com)"
-NOW = dt.datetime.now(dt.timezone.utc)
-PER_SECTOR = 10
+PER = 12          # stories per industry
+TOP = 40          # stories in "Most Viral Right Now"
+MIN_SOURCES = 10  # fewer live sources than this and the build stops (live site keeps its last data)
 
 
-def get(url, tries=3, timeout=45):
-    last = None
-    for i in range(tries):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read()
-        except Exception as e:  # network hiccup or rate limit: wait and retry
-            last = e
-            time.sleep(4 * (i + 1))
-    raise last
+def norm(t):
+    return re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
 
 
-def getjson(url):
-    return json.loads(get(url).decode("utf-8"))
-
-
-def clean(s, n=None):
-    s = re.sub(r"\s+", " ", html.unescape(str(s or ""))).strip()
-    if n and len(s) > n:
-        s = s[: n - 1].rsplit(" ", 1)[0].rstrip(",;:.-") + "…"
-    return s
-
-
-def item(title, url, source, date="", note=""):
-    return {"title": clean(title, 160), "url": url, "source": source, "date": (date or "")[:10], "note": clean(note, 200)}
-
-
-# ---------------------------------------------------------------- sources
-BORING = re.compile(r"information collection|sunshine act|privacy act of 1974|system of records|meeting|paperwork reduction|"
-                    r"submission for omb|agency forms|comment request|delegation of authority|correction$|hearing|"
-                    r"self-regulatory organizations|petition for rulemaking of|federal advisory committee act|nominations|filing of |schedule of|notice of availability|termination of|forms? (under|submitted)", re.I)
-
-
-def federal_register(agencies=None, significant=False, doc_type=None, n=PER_SECTOR, label="Federal Register"):
-    q = [("per_page", "60"), ("order", "newest")]
-    for f in ("title", "html_url", "publication_date", "type", "agencies"):
-        q.append(("fields[]", f))
-    for a in agencies or []:
-        q.append(("conditions[agencies][]", a))
-    if significant:
-        q.append(("conditions[significant]", "1"))
-    if doc_type:
-        q.append(("conditions[type][]", doc_type))
-    data = getjson("https://www.federalregister.gov/api/v1/documents.json?" + urllib.parse.urlencode(q))
-    out = []
-    for d in data.get("results", []):
-        if BORING.search(d.get("title") or "") or len(out) >= n or any(o["title"] == clean(d["title"], 160) for o in out):
-            continue
-        ag = ", ".join(a.get("name") or "" for a in (d.get("agencies") or []) if a.get("name"))[:80]
-        out.append(item(d["title"], d["html_url"], label, d.get("publication_date"), f"{d.get('type','Document')} · {ag}"))
-    return out
-
-
-def arxiv_ai():
-    raw = get("https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.LG&sortBy=submittedDate&sortOrder=descending&max_results=%d" % PER_SECTOR)
-    ns = {"a": "http://www.w3.org/2005/Atom"}
-    out = []
-    for e in ET.fromstring(raw).findall("a:entry", ns):
-        t = e.findtext("a:title", "", ns)
-        link = e.findtext("a:id", "", ns).replace("http://", "https://")
-        authors = [x.findtext("a:name", "", ns) for x in e.findall("a:author", ns)]
-        note = f"New research paper · {len(authors)} author{'s' if len(authors) != 1 else ''}"
-        out.append(item(t, link, "arXiv (metadata CC0)", e.findtext("a:published", "", ns), note))
-    return out
-
-
-def sec_s1():
-    raw = get("https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=S-1&count=40&output=atom")
-    ns = {"a": "http://www.w3.org/2005/Atom"}
-    out, seen = [], set()
-    for e in ET.fromstring(raw).findall("a:entry", ns):
-        t = e.findtext("a:title", "", ns)  # e.g. "S-1 - Company Name (0001234) (Filer)"
-        m = re.match(r"(S-1(?:/A)?)\s*-\s*(.+?)\s*\(\d+\)", t)
-        if not m:
-            continue
-        form, co = m.group(1), m.group(2).title()
-        if co in seen:
-            continue
-        seen.add(co)
-        link = (e.find("a:link", ns).attrib.get("href") if e.find("a:link", ns) is not None else "https://www.sec.gov/")
-        verb = "files to go public" if form == "S-1" else "updates its IPO paperwork"
-        out.append(item(f"{co} {verb} (Form {form})", link, "SEC EDGAR", e.findtext("a:updated", "", ns), "Registration statement filed with the SEC"))
-        if len(out) >= 6:
-            break
-    return out
-
-
-def treasury_debt():
-    d = getjson("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/debt_to_penny?sort=-record_date&page%5Bsize%5D=1")["data"][0]
-    tot = float(d["tot_pub_debt_out_amt"]) / 1e12
-    return [item(f"U.S. national debt stands at {tot:,.2f} trillion dollars", "https://fiscaldata.treasury.gov/datasets/debt-to-the-penny/", "U.S. Treasury Fiscal Data", d["record_date"], "Total public debt outstanding, Debt to the Penny dataset")]
-
-
-def cpsc_recalls():
-    start = (NOW - dt.timedelta(days=45)).strftime("%Y-%m-%d")
-    data = getjson(f"https://www.saferproducts.gov/RestWebServices/Recall?format=json&RecallDateStart={start}")
-    data.sort(key=lambda r: r.get("RecallDate") or "", reverse=True)
-    out = []
-    for r in data[:PER_SECTOR]:
-        hz = clean(((r.get("Hazards") or [{}])[0] or {}).get("Name"), 140)
-        out.append(item(r.get("Title") or "Product recall", r.get("URL") or "https://www.cpsc.gov/Recalls", "U.S. CPSC", r.get("RecallDate"), ("Hazard: " + hz) if hz else "Consumer product recall"))
-    return out
-
-
-def cisa_kev():
-    data = getjson("https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json")
-    v = sorted(data["vulnerabilities"], key=lambda x: x.get("dateAdded", ""), reverse=True)[:PER_SECTOR]
-    out = []
-    for x in v:
-        t = f"{x.get('vulnerabilityName') or (x['vendorProject'] + ' ' + x['product'] + ' flaw')} ({x['cveID']})"
-        note = f"Added to CISA's exploited list · fix due {x.get('dueDate','')}"
-        if (x.get("knownRansomwareCampaignUse") or "").lower() == "known":
-            note += " · linked to ransomware"
-        out.append(item(t, f"https://nvd.nist.gov/vuln/detail/{x['cveID']}", "CISA KEV (CC0)", x.get("dateAdded"), note))
-    return out
-
-
-def fda_food():
-    data = getjson("https://api.fda.gov/food/enforcement.json?sort=report_date:desc&limit=%d" % PER_SECTOR)
-    out = []
-    for r in data.get("results", []):
-        firm = clean(r.get("recalling_firm"), 60)
-        if firm.isupper():
-            firm = firm.title().replace("Llc", "LLC").replace("Inc", "Inc")
-        why = clean(r.get("reason_for_recall"), 120)
-        d = r.get("report_date", "")
-        d = f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 else d
-        out.append(item(f"{firm} recall: {why}", "https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts", "openFDA (CC0)", d, f"Class {r.get('classification','').replace('Class ','')} food recall · {clean(r.get('state'))}".strip(" ·")))
-    return out
-
-
-SKIP = re.compile(r"^(Main_Page|Special:|Wikipedia:|Portal:|File:|Help:|Talk:|Category:|Template:|User:|Deaths_in_|List_of_|Cleopatra|XXX|Pornhub|Xvideos|Bible|Google|YouTube|Facebook|ChatGPT$)", re.I)
-
-
-def wiki_top():
-    for back in (1, 2, 3):
-        day = (NOW - dt.timedelta(days=back)).strftime("%Y/%m/%d")
-        try:
-            data = getjson(f"https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/{day}")
-            break
-        except Exception:
-            data = None
-    if not data:
-        raise RuntimeError("no Wikimedia pageview data")
-    arts = data["items"][0]["articles"]
-    out = []
-    for a in arts:
-        name = a["article"]
-        if SKIP.match(name) or a["views"] < 20000:
-            continue
-        title = name.replace("_", " ")
-        out.append(item(title, "https://en.wikipedia.org/wiki/" + urllib.parse.quote(name), "Wikimedia pageviews (CC0)", day.replace("/", "-"), f"{a['views']:,} Wikipedia views in one day"))
-        if len(out) >= PER_SECTOR:
-            break
-    return out
-
-
-SECTORS = [
-    ("tech", "Tech & AI", "New AI and machine learning research landing today.", [arxiv_ai]),
-    ("business", "Business & Startups", "Companies filing to go public, plus federal small business rules.", [sec_s1, lambda: federal_register(["small-business-administration"], n=5)]),
-    ("finance", "Finance & Markets", "Debt, securities, and consumer finance moves from Washington.", [treasury_debt, lambda: federal_register(["securities-and-exchange-commission", "consumer-financial-protection-bureau", "treasury-department"], n=9)]),
-    ("realestate", "Real Estate", "Housing finance, HUD, and mortgage rule changes.", [lambda: federal_register(["housing-and-urban-development-department", "federal-housing-finance-agency"])]),
-    ("legal", "Legal & Policy", "The most significant new federal rules and presidential actions.", [lambda: federal_register(significant=True, n=6), lambda: federal_register(doc_type="PRESDOCU", n=4)]),
-    ("marketing", "Marketing & Creator", "Ad, endorsement, privacy, and platform rules from the FTC and FCC.", [lambda: federal_register(["federal-trade-commission", "federal-communications-commission"])]),
-    ("ecommerce", "E-Commerce & Products", "Fresh consumer product recalls sellers and shoppers should know.", [cpsc_recalls]),
-    ("cyber", "Cybersecurity", "Flaws attackers are exploiting right now, per CISA.", [cisa_kev]),
-    ("health", "Health & Food", "Latest food recalls reported to the FDA.", [fda_food]),
-    ("culture", "Culture & Viral", "What the internet is reading most on Wikipedia.", [wiki_top]),
-]
+def run_sources():
+    cache = os.environ.get("TP_CACHE")  # local testing only: reuse one fetch across builds
+    if cache and os.path.exists(cache):
+        import pickle
+        return pickle.load(open(cache, "rb"))
+    results, status = {}, []
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        futs = {ex.submit(fn): name for name, fn in S.SOURCES}
+        for f in cf.as_completed(futs):
+            name = futs[f]
+            try:
+                r = f.result()
+                results[name] = r
+                status.append({"name": name, "ok": bool(r), "items": len(r)})
+                print(f"OK   {name}: {len(r)}")
+            except Exception as e:
+                status.append({"name": name, "ok": False, "items": 0, "error": repr(e)[:120]})
+                print(f"FAIL {name}: {e!r}"[:200])
+    order = [n for n, _ in S.SOURCES]
+    status.sort(key=lambda s: order.index(s["name"]))
+    if cache:
+        import pickle
+        pickle.dump((results, status), open(cache, "wb"))
+    return results, status
 
 
 def previous():
     try:
-        return {s["key"]: s for s in getjson(SITE_URL + "/data/trends.json")["sectors"]}
+        d = S.getjson(SITE_URL + "/data/trends.json")
+        return {i["key"]: i["items"] for i in d.get("industries", [])}
     except Exception:
         return {}
 
 
 def main():
+    results, status = run_sources()
+    live = sum(1 for s in status if s["ok"])
+    pool, seen, sigs = [], set(), []
+    stop = {"that", "this", "with", "from", "after", "over", "into", "about", "their", "they", "have", "what", "will", "your", "says", "said", "just", "more"}
+    allc = sorted((c for name, _ in S.SOURCES for c in results.get(name, [])), key=lambda c: -c["score"])
+    for c in allc:
+        k = norm(c["topic"])[:60]
+        if not c["title"] or k in seen:
+            continue
+        free_text = c["kind"] in ("community", "social", "news", "filing", "paper")  # headlines, not our templated titles
+        words = {w for w in norm(c["title"]).split() if len(w) > 3 and w not in stop} if free_text else set()
+        if len(words) >= 3 and any(len(words & o) / len(words | o) >= 0.45 for o in sigs):
+            continue  # same story from another outlet or source
+        seen.add(k)
+        if words:
+            sigs.append(words)
+        if True:
+            ranked = I.classify(c["topic"], c["ctx"], c.get("hint"), c.get("weak", ""))
+            if not ranked:
+                continue
+            c["inds"] = [k for k, _ in ranked]
+            c["sec"] = [k for k, v in ranked[1:3] if v >= 2]  # secondary homes need real keyword evidence
+            c["id"] = hashlib.sha1((c["url"] + c["title"]).encode()).hexdigest()[:10]
+            pool.append(c)
+    pool.sort(key=lambda c: -c["score"])
+
+    buckets = {k: [] for k in I.KEYS}
+    src_of = lambda c: c["source"].split(" · ")[0]
+    left = []
+    for c in pool:  # primary industry first, at most 4 stories per source so every feed stays varied
+        b = buckets[c["inds"][0]]
+        if len(b) < PER and sum(src_of(x) == src_of(c) for x in b) < 4:
+            b.append(c)
+        else:
+            left.append(c)
+    for c in left:  # top up industries that ran short of variety
+        b = buckets[c["inds"][0]]
+        if len(b) < 8 and c not in b:
+            b.append(c)
+    for c in pool:  # then let strong secondary matches fill thinner industries
+        for k in c["sec"]:
+            if len(buckets[k]) < 6 and c not in buckets[k] and sum(src_of(x) == src_of(c) for x in buckets[k]) < 2:
+                buckets[k].append(c)
+    for k in I.KEYS:  # still thin: this week's most-upvoted matching Hacker News stories
+        strong = lambda: sum(1 for x in buckets[k] if x["score"] >= 55)
+        if strong() < 5:
+            for c in S.hn_search(k, I.FILL[k], I.RX[k]):
+                c["sec"] = []
+                words = {w for w in norm(c["title"]).split() if len(w) > 3 and w not in stop}
+                if norm(c["topic"])[:60] in seen or (len(words) >= 3 and any(len(words & o) / len(words | o) >= 0.45 for o in sigs)):
+                    continue
+                seen.add(norm(c["topic"])[:60])
+                sigs.append(words)
+                c["inds"] = [k]
+                c["id"] = hashlib.sha1((c["url"] + c["title"]).encode()).hexdigest()[:10]
+                buckets[k].append(c)
+                if strong() >= 6 or len(buckets[k]) >= 10:
+                    break
+            time.sleep(0.5)
     prev = previous()
-    sectors, fresh = [], 0
-    for key, label, blurb, fns in SECTORS:
-        items, errs = [], []
-        for fn in fns:
-            try:
-                items += fn()
-            except Exception as e:
-                errs.append(repr(e)[:160])
-        status = "live"
-        if not items and prev.get(key, {}).get("items"):
-            items, status = prev[key]["items"], "kept from last update"
-        if items:
-            fresh += status == "live"
-        print(f"{key:11s} {len(items):3d} items  {status}  {'; '.join(errs)}")
-        sectors.append({"key": key, "label": label, "blurb": blurb, "status": status, "items": items[:PER_SECTOR]})
-    empty = [s["key"] for s in sectors if not s["items"]]
-    if empty or fresh < 6:
-        sys.exit(f"Build stopped: empty sectors {empty}, only {fresh} sectors refreshed live. Site keeps its last published data.")
-    data = {"site": SITE_NAME, "updated": NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sectors": sectors}
+    out_ind = []
+    for key, label, emoji, blurb, *_ in I.IND:
+        items = sorted(buckets[key], key=lambda c: -c["score"])[:PER]
+        state = "live"
+        if len(items) < 3 and prev.get(key):
+            have = {i["id"] for i in items}
+            items += [p for p in prev[key] if p["id"] not in have][: 6 - len(items)]
+            state = "topped up from last update"
+        for c in items:
+            c.setdefault("ind", c.get("inds", [key])[0])
+        out_ind.append({"key": key, "label": label, "emoji": emoji, "blurb": blurb, "status": state, "items": [slim(c, key) for c in items]})
+        print(f"{key:28s} {len(items):2d}  {state}")
+    empty = [i["key"] for i in out_ind if not i["items"]]
+    if empty or live < MIN_SOURCES:
+        sys.exit(f"Build stopped: empty industries {empty}, {live} live sources. Site keeps its last published data.")
+    data = {"site": SITE_NAME, "updated": S.NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": status, "industries": out_ind}
+    if os.environ.get("TP_DRY"):
+        json.dump(data, open("/tmp/tp_data.json", "w"), indent=1)
+        return
     render(data)
+
+
+def slim(c, key):
+    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | {"ind": c.get("ind") or key}
 
 
 # ---------------------------------------------------------------- render
@@ -224,45 +147,60 @@ def esc(s):
     return html.escape(str(s or ""), quote=True)
 
 
-def item_li(it, key, i):
-    return (f'<li><a class="t" href="{esc(it["url"])}" rel="noopener" target="_blank">{esc(it["title"])}</a>'
-            f'<span class="m">{esc(it["source"])}{" · " + esc(it["date"]) if it["date"] else ""}</span>'
-            f'<a class="draft" href="/?s={key}&amp;i={i}">Draft a post</a></li>')
+def badge(s):
+    return "fire" if s >= 85 else "hot" if s >= 70 else "warm"
+
+
+def item_li(it, key):
+    return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/?i={key}&amp;id={it["id"]}">{esc(it["title"])}</a>'
+            f'<span class="m">{esc(it["metric"])} · <a href="{esc(it["url"])}" rel="noopener nofollow" target="_blank">{esc(it["source"])}</a>'
+            f'{" · " + esc(it["date"]) if it["date"] else ""}</span></li>')
 
 
 def render(data):
     if os.path.exists("dist"):
         shutil.rmtree("dist")
     shutil.copytree("site", "dist")
+    os.remove("dist/_industry.html")
     os.makedirs("dist/data", exist_ok=True)
     with open("dist/data/trends.json", "w") as f:
         json.dump(data, f, separators=(",", ":"))
     upd = dt.datetime.strptime(data["updated"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
     upd_txt = upd.strftime("%b %d, %Y %H:%M UTC")
-    tpl = open("site/index.html").read()
-    seo = "".join(f'<section class="seo-sec"><h2><a href="/{s["key"]}/">{esc(s["label"])}</a></h2><ol>' +
-                  "".join(item_li(it, s["key"], i) for i, it in enumerate(s["items"][:5])) + "</ol></section>" for s in data["sectors"])
-    page = (tpl.replace("{{UPDATED}}", esc(upd_txt)).replace("{{SEO_LISTS}}", seo)
-               .replace("{{DATA}}", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
-               .replace("{{SITE_URL}}", SITE_URL))
+    allitems = {}
+    for ind in data["industries"]:
+        for it in ind["items"]:
+            allitems.setdefault(it["id"], it)
+    top = sorted(allitems.values(), key=lambda x: -x["score"])[:10]
+    seo = ('<section class="seo-sec"><h2>Most viral right now</h2><ol>' + "".join(item_li(it, it["ind"]) for it in top) + "</ol></section>" +
+           "".join(f'<section class="seo-sec"><h2><a href="/industry/{i["key"]}/">{i["emoji"]} {esc(i["label"])}</a></h2><ol>' +
+                   "".join(item_li(it, i["key"]) for it in i["items"][:3]) + "</ol></section>" for i in data["industries"]))
+    nsrc = sum(1 for s in data["sources"] if s["ok"])
+    rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc)}
+
+    def fill(t):
+        for a, b in rep.items():
+            t = t.replace(a, b)
+        return t
+    page = fill(open("site/index.html").read()).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", json.dumps(data, separators=(",", ":")).replace("</", "<\\/"))
     open("dist/index.html", "w").write(page)
-    sub = open("site/_sector.html").read()
+    sub = open("site/_industry.html").read()
     urls = [SITE_URL + "/", SITE_URL + "/sources/"]
-    for s in data["sectors"]:
-        os.makedirs(f"dist/{s['key']}", exist_ok=True)
-        lis = "".join(item_li(it, s["key"], i) for i, it in enumerate(s["items"]))
-        p = (sub.replace("{{LABEL}}", esc(s["label"])).replace("{{BLURB}}", esc(s["blurb"])).replace("{{KEY}}", s["key"])
-                .replace("{{ITEMS}}", lis).replace("{{UPDATED}}", esc(upd_txt)).replace("{{SITE_URL}}", SITE_URL))
-        open(f"dist/{s['key']}/index.html", "w").write(p)
-        urls.append(f"{SITE_URL}/{s['key']}/")
-    src = open("site/sources/index.html").read().replace("{{UPDATED}}", esc(upd_txt)).replace("{{SITE_URL}}", SITE_URL)
-    open("dist/sources/index.html", "w").write(src)
-    os.remove("dist/_sector.html")
+    nav = "".join(f'<a href="/industry/{i["key"]}/">{i["emoji"]} {esc(i["label"])}</a>' for i in data["industries"])
+    for i in data["industries"]:
+        os.makedirs(f"dist/industry/{i['key']}", exist_ok=True)
+        p = (fill(sub).replace("{{LABEL}}", esc(i["label"])).replace("{{EMOJI}}", i["emoji"]).replace("{{BLURB}}", esc(i["blurb"])).replace("{{KEY}}", i["key"])
+             .replace("{{ITEMS}}", "".join(item_li(it, i["key"]) for it in i["items"])).replace("{{NAV}}", nav))
+        open(f"dist/industry/{i['key']}/index.html", "w").write(p)
+        urls.append(f"{SITE_URL}/industry/{i['key']}/")
+    rows = "".join(f'<tr><td>{esc(s["name"])}</td><td>{"✅ live" if s["ok"] else "⏸ skipped this run"}</td><td>{s["items"]}</td></tr>' for s in data["sources"])
+    open("dist/sources/index.html", "w").write(fill(open("site/sources/index.html").read()).replace("{{SRC_ROWS}}", rows))
     day = upd.strftime("%Y-%m-%d")
     open("dist/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-        "".join(f"<url><loc>{u}</loc><lastmod>{day}</lastmod></url>" for u in urls) + "</urlset>\n")
+                                        "".join(f"<url><loc>{u}</loc><lastmod>{day}</lastmod></url>" for u in urls) + "</urlset>\n")
     open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
-    print("built", sum(len(s["items"]) for s in data["sectors"]), "items,", len(urls), "pages")
+    open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
+    print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
 
 
 if __name__ == "__main__":

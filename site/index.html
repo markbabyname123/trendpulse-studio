@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrendPulse Studio: Free X Post Ideas From Today's Trends in 10 Industries</title>
-<meta name="description" content="Pick a fresh trend from 10 industries, turn it into a ready-to-edit X post with 12 writing formulas, check your hook score, and post in one click. Free, no sign-up.">
+<title>TrendPulse Studio: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts</title>
+<meta name="description" content="Live breakout trends from Google Trends, Wikipedia, Bluesky, Hacker News, GitHub, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.">
 <link rel="canonical" href="{{SITE_URL}}/">
-<meta property="og:title" content="TrendPulse Studio">
-<meta property="og:description" content="Fresh trends from 10 industries, turned into X posts you can edit and share in seconds.">
+<meta property="og:title" content="TrendPulse Studio: what's going viral right now">
+<meta property="og:description" content="Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{SITE_URL}}/">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 </head>
@@ -17,18 +18,22 @@
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a>
-    <nav><a href="/sources/">Data sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
+    <nav><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
   </div>
 </header>
 
 <section class="hero wrap">
-  <h1>Turn today's trends into posts people actually stop for</h1>
-  <p>Ten industries, refreshed automatically from public records and open data. Pick a story, choose a writing formula, tune the hook, and post to X. Nothing to install, no account.</p>
-  <p class="upd">Last refreshed {{UPDATED}}</p>
+  <h1>See what's going viral right now. Post about it before everyone else does.</h1>
+  <p>Live breakout searches, traffic spikes, trending debates and market moves from {{NSRC}} free public sources, sorted into {{NIND}} industries and scored for viral potential. Pick a story and get hot takes, threads, polls, LinkedIn posts and newsletter blurbs written for you.</p>
+  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{{NIND}}</b> industries</span><span><b>{{NSRC}}</b> live sources</span><span>Refreshed {{UPDATED}}</span></div>
 </section>
 
 <main class="wrap grid" id="app">
   <section class="feed">
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search every industry (e.g. Tesla, recall, NFL, bitcoin)" aria-label="Search stories">
+      <select id="sort" aria-label="Sort"><option value="viral">Most viral</option><option value="new">Newest</option></select>
+    </div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <p class="blurb" id="blurb"></p>
     <ol class="trend-list" id="trendList"></ol>
@@ -37,34 +42,17 @@
   <aside class="studio" id="studio">
     <div class="card">
       <div class="label">Selected story</div>
-      <div id="picked" class="picked">Choose a story on the left to start.</div>
-      <label class="label" for="formula">Writing formula</label>
-      <select id="formula"></select>
-      <div class="formula-help" id="formulaHelp"></div>
-      <label class="label" for="editor">Your post</label>
-      <textarea id="editor" rows="10" spellcheck="true" placeholder="Your draft appears here. Edit freely."></textarea>
-      <div class="meter-row">
-        <div><span id="chars">0</span>/280 <span class="muted">(links count as 23)</span></div>
-        <label class="chk"><input type="checkbox" id="addLink" checked> add source link</label>
-      </div>
-      <div class="score">
-        <div class="score-top"><span>Hook score</span><b id="scoreVal">0</b></div>
-        <div class="bar"><i id="scoreBar"></i></div>
-        <ul id="tips" class="tips"></ul>
-      </div>
-      <div class="actions">
-        <button id="copyBtn" type="button">Copy</button>
-        <button id="saveBtn" type="button" class="ghost">Save</button>
-        <button id="shuffleBtn" type="button" class="ghost">Next formula</button>
-        <a id="postBtn" class="x" href="https://x.com/intent/post" target="_blank" rel="noopener">Post on X</a>
-      </div>
-      <p class="fine">Always read the source before posting and add your own view. Posts open in X's own composer; nothing is sent from this site.</p>
+      <div id="picked" class="picked">Pick any story to generate posts.</div>
+      <div class="chan" id="chan"><button type="button" data-ch="x" class="on">X posts</button><button type="button" data-ch="linkedin">LinkedIn</button><button type="button" data-ch="newsletter">Newsletter</button></div>
+      <div class="opts"><label class="chk"><input type="checkbox" id="addLink" checked> add source link</label><button id="remix" type="button" class="ghost sm">🎲 Remix hooks</button></div>
+      <div id="drafts"></div>
+      <p class="fine">Drafts are written by TrendPulse Studio, not copied from the source. Read the source before posting and add your own view. Open in X uses X's own composer; nothing is posted from this site.</p>
     </div>
   </aside>
 </main>
 
 <section class="wrap seo">
-  <h2>Today's top stories by industry</h2>
+  <h2>Trending now by industry</h2>
   {{SEO_LISTS}}
 </section>
 
@@ -78,8 +66,8 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p><b>TrendPulse Studio</b> rebuilds itself several times a day from U.S. government public domain records and CC0 open data. <a href="/sources/">See every source and license.</a></p>
-    <p class="muted">Not affiliated with X Corp. Story titles link to their original public sources.</p>
+    <p><b>TrendPulse Studio</b> rebuilds itself every 4 hours from free public data: Google Trends, Wikipedia pageviews, Bluesky, Hacker News, Mastodon, GitHub, CoinGecko, NOAA, USGS, CPSC, FDA, FAA, NASA-related space feeds, Apple and Steam charts, and U.S. government data. <a href="/sources/">See every source.</a></p>
+    <p class="muted">Viral Potential Score (0 to 100) blends search volume, traffic spikes, share counts, upvotes, star velocity, price moves and broad consumer interest. Not affiliated with X Corp., Google, or any source listed.</p>
   </div>
 </footer>
 <script id="trend-data" type="application/json">{{DATA}}</script>

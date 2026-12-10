@@ -3,34 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data Sources and Licenses | TrendPulse Studio</title>
-<meta name="description" content="Where TrendPulse Studio gets its trends, how often it refreshes, and why every source is free to use, including commercially.">
+<title>Data Sources | TrendPulse Studio</title>
+<meta name="description" content="The free public sources behind TrendPulse Studio, how the Viral Potential Score works, and how often the site refreshes.">
 <link rel="canonical" href="{{SITE_URL}}/sources/">
 <link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 </head>
 <body>
 <header class="top"><div class="wrap top-in"><a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a><nav><a href="/">Open the studio</a></nav></div></header>
 <main class="wrap page">
-  <h1>Data sources and licenses</h1>
-  <p>TrendPulse Studio refreshes on its own every few hours. Last refresh: {{UPDATED}}. We only use sources that are free and allow commercial reuse, and we show titles, dates, short facts and links rather than republishing anyone's articles.</p>
+  <h1>Where the trends come from</h1>
+  <p>TrendPulse Studio rebuilds itself every 4 hours from free, public, keyless sources. Last refreshed {{UPDATED}}. Here is how each source did on the latest run:</p>
+  <table class="src"><tr><th>Source</th><th>This run</th><th>Stories</th></tr>{{SRC_ROWS}}</table>
+  <h2>What we use from each source</h2>
   <table class="src">
-    <tr><th>Industry</th><th>Source</th><th>License</th></tr>
-    <tr><td>Tech &amp; AI</td><td>arXiv API, newest papers in cs.AI and cs.LG</td><td>arXiv metadata is released under CC0 1.0 (public domain dedication). Paper titles link back to arXiv.</td></tr>
-    <tr><td>Business &amp; Startups</td><td>SEC EDGAR latest Form S-1 filings; Federal Register documents from the Small Business Administration</td><td>U.S. federal government works, public domain (17 U.S.C. 105)</td></tr>
-    <tr><td>Finance &amp; Markets</td><td>U.S. Treasury Fiscal Data, Debt to the Penny; Federal Register documents from the SEC, CFPB and Treasury</td><td>Public domain</td></tr>
-    <tr><td>Real Estate</td><td>Federal Register documents from HUD and FHFA</td><td>Public domain</td></tr>
-    <tr><td>Legal &amp; Policy</td><td>Federal Register significant rules and presidential documents</td><td>Public domain</td></tr>
-    <tr><td>Marketing &amp; Creator</td><td>Federal Register documents from the FTC and FCC</td><td>Public domain</td></tr>
-    <tr><td>E-Commerce &amp; Products</td><td>U.S. Consumer Product Safety Commission recalls API</td><td>Public domain</td></tr>
-    <tr><td>Cybersecurity</td><td>CISA Known Exploited Vulnerabilities catalog (cisagov/kev-data), linked to NIST NVD</td><td>CC0 1.0 / public domain</td></tr>
-    <tr><td>Health &amp; Food</td><td>openFDA food enforcement reports</td><td>openFDA data is CC0 1.0 / public domain</td></tr>
-    <tr><td>Culture &amp; Viral</td><td>Wikimedia pageviews API, most viewed English Wikipedia articles</td><td>Pageview data is CC0 1.0. Only article names and view counts are shown.</td></tr>
+    <tr><th>Source</th><th>What it tells us</th><th>Terms</th></tr>
+    <tr><td>Google Trends daily trending searches (U.S. and 5 large states)</td><td>Breakout search terms and approximate search volume</td><td>Public RSS feed. Search terms and volumes only; attributed to Google Trends.</td></tr>
+    <tr><td>Wikimedia pageviews API</td><td>Pages whose traffic jumped overnight versus their normal week</td><td>CC0 1.0</td></tr>
+    <tr><td>Bluesky public API trending topics</td><td>Topics people are posting about, with post counts</td><td>Public, unauthenticated API. Topic names and counts only.</td></tr>
+    <tr><td>Hacker News API (Y Combinator) and HN Search (Algolia)</td><td>Front-page and most-upvoted stories, with upvotes and comments</td><td>Public API. Titles, counts and links.</td></tr>
+    <tr><td>Mastodon trending links (mastodon.social and 4 other large servers)</td><td>The news links most shared across the fediverse</td><td>Public API. Titles, publisher names, share counts and links.</td></tr>
+    <tr><td>GitHub Search API</td><td>New open-source projects gaining stars fastest this week</td><td>Public API. Repo names, star counts and links.</td></tr>
+    <tr><td>CoinGecko public API (CoinPaprika fallback)</td><td>Biggest 24-hour coin moves and most-searched coins</td><td>Price data provided by CoinGecko.</td></tr>
+    <tr><td>Spaceflight News API and Launch Library 2 (The Space Devs)</td><td>Space news headlines and upcoming or just-finished launches</td><td>Free public APIs. Titles, dates and links.</td></tr>
+    <tr><td>USGS earthquakes, NOAA National Weather Service alerts, FAA airport status</td><td>Significant quakes, severe weather alerts, ground stops and delays</td><td>U.S. government work, public domain</td></tr>
+    <tr><td>CPSC recalls and openFDA Class I food and drug recalls</td><td>Recalls of everyday products, ranked by units, retailers and hazard</td><td>Public domain / CC0</td></tr>
+    <tr><td>Apple Music, Apple Podcasts and App Store charts; Steam store charts</td><td>What's #1 in songs, podcasts, apps and games right now</td><td>Official public chart feeds. Names and ranks only.</td></tr>
+    <tr><td>CISA Known Exploited Vulnerabilities</td><td>Security flaws attackers are using right now</td><td>CC0 1.0</td></tr>
+    <tr><td>BLS, U.S. Treasury Fiscal Data, FRED (Freddie Mac mortgage rate, 10-year Treasury yield)</td><td>Jobs, national debt, mortgage rates and yields</td><td>Public domain; Freddie Mac PMMS cited as the source</td></tr>
+    <tr><td>SEC EDGAR, Federal Register, arXiv</td><td>Only the biggest filings, rules and AI papers (routine paperwork is filtered out)</td><td>Public domain / CC0 metadata</td></tr>
   </table>
-  <h2>How refreshing works</h2>
-  <p>A scheduled job pulls each source, keeps the ten newest items per industry, and rebuilds the site. If a source is briefly unavailable, that industry keeps its last good list until the next run.</p>
-  <h2>Writing formulas</h2>
-  <p>The post formulas and hook score are written for this site. They give you a starting draft; add your own perspective and check the facts in the source before you post.</p>
-  <p class="muted">Government agencies and Wikimedia do not endorse this site. Not affiliated with X Corp.</p>
+  <h2>How the Viral Potential Score works</h2>
+  <p>Every story gets a score from 0 to 100 based on the strongest signal its source offers: search volume (Google Trends), overnight traffic jumps (Wikipedia), post and share counts (Bluesky, Mastodon), upvotes and comments (Hacker News), stars per day (GitHub), percent moves (crypto), units and retailers (recalls), magnitude and reach (quakes, weather). Stories about broad, debate-heavy subjects get a small bonus. Dry routine paperwork is capped low so it never crowds out real news.</p>
+  <h2>Post drafts</h2>
+  <p>All hooks, threads, polls, LinkedIn posts and newsletter blurbs are written by TrendPulse Studio's own templates. Source text is never copied into drafts beyond the story's headline or name. Always read the source before posting.</p>
+  <p class="muted">No source listed here endorses this site. Not affiliated with X Corp., Google, Bluesky, Y Combinator, GitHub, Apple, Valve, or any government agency.</p>
 </main>
 <footer class="foot"><div class="wrap"><p class="muted">TrendPulse Studio</p></div></footer>
 </body>

@@ -1,4 +1,4 @@
-# Rebuilds TrendPulse Studio from free, commercial-use public data and publishes the built site as the release
+# Rebuilds TrendPulse Studio (22 industries, 20+ free keyless viral sources) and publishes the built site as the release
 # asset "current/site.zip". The deploy to Cloudflare Pages runs from markbabyname123/civic-sites
 # (trendpulse-deploy.yml), which holds the Cloudflare token, so this repo needs no secrets.
 # If too many sources are down, the build fails and the live site keeps its last published data.
@@ -31,7 +31,7 @@ jobs:
       - name: Check the build
         run: |
           test -s dist/index.html && test -s dist/data/trends.json
-          python -c "import json;d=json.load(open('dist/data/trends.json'));n=sum(len(s['items']) for s in d['sectors']);print('items',n);assert n>=60"
+          python -c "import json;d=json.load(open('dist/data/trends.json'));ind=d['industries'];n=sum(len(i['items']) for i in ind);print('industries',len(ind),'items',n);assert len(ind)==22 and all(i['items'] for i in ind) and n>=100"
       - name: Publish snapshot
         run: |
           (cd dist && zip -qr ../site.zip .)
