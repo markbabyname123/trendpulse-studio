@@ -249,7 +249,7 @@ def main():
 
 
 def slim(c, key):
-    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | ({"news": c["news"]} if c.get("news") else {}) | {"ind": c.get("ind") or key} | ({"slug": c["slug"]} if c.get("slug") else {})
+    return {k: c[k] for k in ("id", "title", "topic", "url", "source", "source_url", "date", "metric", "note", "score", "kind")} | ({"news": c["news"]} if c.get("news") else {}) | ({"pv": c["pv"]} if c.get("pv") else {}) | {"ind": c.get("ind") or key} | ({"slug": c["slug"]} if c.get("slug") else {})
 
 
 # ---------------------------------------------------------------- render
@@ -274,6 +274,9 @@ def why_html(st):
     if nw:
         links = "".join(f'<li><a href="{esc(n["u"])}" rel="noopener nofollow" target="_blank">{esc(n["h"])}</a> <span class="muted">({esc(n["s"])})</span></li>' for n in nw)
         fb = nw[0].get("fb")
+        if st.get("source") == "Wikipedia pageviews":
+            base = st.get("pv") or st["note"]
+            return (f'<div class="why"><b>Why it\'s trending:</b> {esc(base)} Latest news on "{esc(st.get("topic", ""))}" (Google News, last 4 days):<ul>{links}</ul></div>')
         return (f'<div class="why"><b>{"Latest news" if fb else "Why it\'s trending"}:</b> Google searches for "{esc(st.get("topic", ""))}" are surging ({esc(st["metric"])}). '
                 f'{"Recent headlines on this topic (Google News, last 48 hours):" if fb else "The coverage Google links to this spike:"}<ul>{links}</ul></div>')
     if st.get("kind") == "search":

@@ -62,3 +62,4 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 
 .trend-list .why,.hero .why{display:block;font-size:13px;margin-top:4px;color:var(--text,#e5e7eb);line-height:1.45}.trend-list .why a,.hero .why a{color:#93c5fd}.trend-list .why i{color:var(--muted);font-style:normal;font-size:12px;margin-left:4px}
 .hero .why{font-size:15px;max-width:760px}.hero .why ul{margin:6px 0 10px;padding-left:20px}
+.trend-list .why .pvn{display:block;color:var(--muted);font-size:12px;margin:2px 0}

@@ -295,7 +295,69 @@ def wiki_spikes():
                         "https://wikimedia.org/api/rest_v1/", day.strftime("%Y-%m-%d"), f"{fmt(v)} views · {jump}",
                         f"{v:,} people read the {title} page in a single day, {jump} versus its normal traffic.", score, "spike",
                         ctx=f"{title} {d}", topic=title))
+    return add_wiki_news(out)
+
+
+# --------------------------------------------------------------- Wikipedia spikes: recent news context ("why is this page spiking?")
+_DASH = re.compile(r"[\u2010-\u2015\u2212]")
+_JUNK_NEWS = re.compile(r"\b(promo|episode promo|lyrics|horoscope|crossword|wordle|for sale|shopping spree|wrap a gift)\b", re.I)
+
+
+def _wiki_news_tokens(term):
+    t = _DASH.sub("-", re.sub(r"\([^)]*\)", " ", term))  # "(singer)", "(film)" are Wikipedia disambiguators, not part of the name
+    return [w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in _STOP]
+
+
+def wiki_news_context(term, days=4, n=2):
+    """Up to n real Google News headlines from the last `days` days that name this Wikipedia subject (all of its words, in order-free form).
+    Returns [] when nothing genuinely matches, so the story keeps its factual pageview note instead of a guessed reason."""
+    q_term = _DASH.sub("-", re.sub(r"\([^)]*\)", " ", term))
+    q_term = re.sub(r"\s+", " ", q_term).strip()
+    q = urllib.parse.quote(f'"{q_term}" when:{days}d')
+    try:
+        root = ET.fromstring(get(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en", tries=2, timeout=12))
+    except Exception:
+        return []
+    toks, out, seen = _wiki_news_tokens(term), [], set()
+    if not toks:
+        return []
+    for it in root.iter("item"):
+        raw_pub = clean(it.findtext("source") or "")
+        pub = clean(raw_pub.lstrip("-– "))
+        h = _headline(it.findtext("title") or "", raw_pub)
+        h = re.sub(r"\s+[-–]\s*$", "", h)
+        try:
+            age = (NOW - dt.datetime.strptime(it.findtext("pubDate", ""), "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
+        except Exception:
+            continue
+        low = " ".join(re.findall(r"[a-z0-9]+", _DASH.sub("-", h).lower()))
+        if not h or not pub or age > days * 24 or age < -1 or h.lower() in seen or _JUNK_NEWS.search(h):
+            continue
+        if not all(re.search(r"\b" + re.escape(w), low) for w in toks):
+            continue
+        seen.add(h.lower())
+        out.append({"h": h, "s": pub, "u": clean(it.findtext("link") or ""), "fb": 1})
+        if len(out) >= n:
+            break
     return out
+
+
+def add_wiki_news(rows):
+    """Attach recent-news context to Wikipedia spike candidates, a few lookups at a time (polite, ~5s total for 35 pages)."""
+    import concurrent.futures as cf
+    with cf.ThreadPoolExecutor(max_workers=5) as ex:
+        res = list(ex.map(lambda c: wiki_news_context(c["topic"]), rows))
+    got = 0
+    for c, news in zip(rows, res):
+        if not news:
+            continue
+        got += 1
+        c["news"] = news
+        c["pv"] = c["note"]
+        c["title"] = clean(f'{c["topic"]}: Wikipedia traffic {c["metric"].split(" · ")[-1]} overnight. Latest news: {news[0]["h"]}', 190)
+        c["note"] = clean(f'{news[0]["h"]} ({news[0]["s"]}). {c["note"]}', 300)
+    print(f"Wikipedia: {got} of {len(rows)} spike stories have recent news context")
+    return rows
 
 
 # --------------------------------------------------------------- 4. Hacker News front page (Y Combinator, public API)

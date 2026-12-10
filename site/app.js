@@ -49,7 +49,7 @@
     return items;
   }
   function whyBlock(it) {
-    if (it.news && it.news.length) return `<span class="why"><b>${it.news[0].fb ? "Latest news" : "Why it's trending"}:</b> ${it.news.map((n) => `<a href="${esc(n.u)}" target="_blank" rel="noopener nofollow">${esc(n.h)}</a> <i>${esc(n.s)}</i>`).join("<br>")}</span>`;
+    if (it.news && it.news.length) return `<span class="why"><b>${it.pv ? "Why it's trending" : it.news[0].fb ? "Latest news" : "Why it's trending"}:</b> ${it.pv ? `<span class="pvn">${esc(it.pv)}</span> ` : ""}${it.news.map((n) => `<a href="${esc(n.u)}" target="_blank" rel="noopener nofollow">${esc(n.h)}</a> <i>${esc(n.s)}</i>`).join("<br>")}</span>`;
     return `<span class="m">${esc(it.note)}</span>`;
   }
   function list() {

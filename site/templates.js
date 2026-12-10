@@ -78,14 +78,16 @@ function buildDrafts(story, indKey, variant) {
   const seed = _h(story.id) + (variant || 0);
   const s = [0, 1, 2].map((i) => c.s[(seed + i) % 3]);
   const lw = nw && nw.fb ? "Latest news" : "Why";
+  const wk = story.source === "Wikipedia pageviews";     // Wikipedia spike: news is recent coverage, never asserted as the cause
+  const plat = wk ? "Wikipedia" : "Google";
   const spread = nw ? `${lw}: ${reason}` : (KIND_SPREAD[story.kind] || KIND_SPREAD.news)(m);
-  const why = nw ? (story.news[1] ? `${nw.fb ? "More recent coverage" : "Google also links this coverage"}: ${story.news[1].h} (${story.news[1].s}).` : `${m} on Google right now.`) : (KIND_WHY[story.kind] || KIND_WHY.news);
+  const why = nw ? (story.news[1] ? `${nw.fb ? "More recent coverage" : (wk ? "More recent coverage" : "Google also links this coverage")}: ${story.news[1].h} (${story.news[1].s}).` : `${m} on ${plat} right now.`) : (KIND_WHY[story.kind] || KIND_WHY.news);
   const tags = c.tag.map((x) => "#" + x).join(" ");
   const urgent = ["recall", "alert", "event"].includes(story.kind);
 
   const hot = nw ? _pick([
-    fit([nw.fb ? `"${t}" is surging on Google. Latest news: ${reason}` : `Why is "${t}" suddenly everywhere? ${reason}`, `?${s[0]}`]),
-    fit([`"${t}" is surging on Google. ${nw.fb ? "Latest news" : "The reason"}: ${reason}`, `?What most people are missing: ${s[0]}`]),
+    fit([nw.fb ? `"${t}" is surging on ${plat}. Latest news: ${reason}` : `Why is "${t}" suddenly everywhere? ${reason}`, `?${s[0]}`]),
+    fit([`"${t}" is surging on ${plat}. ${nw.fb ? "Latest news" : "The reason"}: ${reason}`, `?What most people are missing: ${s[0]}`]),
   ], seed) : _pick([
     fit([`Everyone is going to talk about ${t} today.`, `Almost nobody is going to talk about what it means for ${c.aud}.`, `?${spread}`, `The real story: ${s[0]}`]),
     fit([`Hot take: ${t} is a bigger deal than the timeline thinks.`, `?${spread}`, `What most people are missing: ${s[0]}`]),
@@ -103,10 +105,10 @@ function buildDrafts(story, indKey, variant) {
     ? fit([`🚨 Heads up: ${h}`, `?${n}`, `Share this with someone who needs to see it today.`])
     : fit([h, `?${spread}`, `If you only read one ${ind} story today, make it this one.`]);
   const linkedin = `${t} is everywhere right now (${m}).${nw ? `\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${reason}.` : ""}\n\nMost takes I'm seeing stop at the headline. Here's the part that actually matters if you work in ${ind}:\n\n1. ${s[0]}\n2. ${s[1]}\n3. ${s[2]}\n\nMy read: the next thing to watch is ${c.w}\n\nCurious how others in ${ind} are thinking about this. Where do you land?\n\n${tags}`;
-  const newsletter = `${nw ? t + " is trending on Google" : h}\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${n}${nw ? "" : " "}${nw ? "" : why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
+  const newsletter = `${nw ? t + " is trending on " + plat : h}\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${n}${nw ? "" : " "}${nw ? "" : why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
 
   const facebook = nw ? _pick([
-    `${t} is blowing up on Google right now (${m}). 👀\n\n${lw}: ${reason}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
+    `${t} is blowing up on ${plat} right now (${m}). 👀\n\n${lw}: ${reason}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
     `Can we talk about ${t}?\n\nIt's trending (${m}). ${lw === "Why" ? "Why" : "Latest news"}: ${reason}\n\nMy take: ${s[1]}\n\nAgree or disagree? Let me know in the comments 👇`,
   ], seed) : _pick([
     `${t} is blowing up right now (${m}). 👀\n\n${n}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nThe part I'll be watching: ${c.w}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
