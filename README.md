@@ -1,6 +1,6 @@
 # TrendPulse Studio
 
-Live: https://trendpulse-studio.pages.dev
+Live: https://viralpostideas.com
 
 Owned by Daniel Vahab. Free, no registration, no paid APIs, no API keys.
 

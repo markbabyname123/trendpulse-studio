@@ -11,7 +11,7 @@ import industries as I
 import sources as S
 
 SITE_NAME = os.environ.get("SITE_NAME", "TrendPulse Studio")
-SITE_URL = os.environ.get("SITE_URL", "https://trendpulse-studio.pages.dev").rstrip("/")
+SITE_URL = os.environ.get("SITE_URL", "https://viralpostideas.com").rstrip("/")
 PER = 12          # stories per industry
 TOP = 40          # stories in "Most Viral Right Now"
 MIN_SOURCES = 10  # fewer live sources than this and the build stops (live site keeps its last data)
@@ -48,11 +48,13 @@ def run_sources():
 
 
 def previous():
-    try:
-        d = S.getjson(SITE_URL + "/data/trends.json")
-        return {i["key"]: i["items"] for i in d.get("industries", [])}
-    except Exception:
-        return {}
+    for base in (SITE_URL, "https://trendpulse-studio.pages.dev"):
+        try:
+            d = S.getjson(base + "/data/trends.json")
+            return {i["key"]: i["items"] for i in d.get("industries", [])}
+        except Exception:
+            continue
+    return {}
 
 
 def main():

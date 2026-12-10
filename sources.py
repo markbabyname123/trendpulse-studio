@@ -8,7 +8,7 @@ only titles, names, numbers, dates and links are kept.
 import datetime as dt, html, json, math, os, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
-UA = "TrendPulseStudio/2.0 (+https://trendpulse-studio.pages.dev; daniel@drvstaffing.com)"
+UA = "TrendPulseStudio/2.0 (+https://viralpostideas.com; daniel@drvstaffing.com)"
 NOW = dt.datetime.now(dt.timezone.utc)
 GH_TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
 

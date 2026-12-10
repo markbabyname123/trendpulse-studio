@@ -78,7 +78,7 @@
       return `<div class="draft" data-ch="${d.ch}"><div class="dh"><b>${esc(d.name)}</b><span class="muted">${esc(d.help)}</span></div>
         <textarea rows="${Math.min(14, text.split("\n").length + 1)}" spellcheck="true">${esc(text)}</textarea>
         <div class="dm"><span class="len"></span><span class="hk"></span></div>
-        <div class="actions"><button type="button" class="cp">Copy</button>${d.ch === "x" ? `<a class="x op" target="_blank" rel="noopener">Open in X</a>` : d.ch === "linkedin" ? `<a class="x op li" target="_blank" rel="noopener">Open LinkedIn</a>` : ""}<button type="button" class="ghost sv">Save</button></div></div>`;
+        <div class="actions"><button type="button" class="cp">Copy</button>${d.ch === "x" ? `<a class="x op" target="_blank" rel="noopener noreferrer">Open in X</a>` : d.ch === "linkedin" ? `<a class="x op li" target="_blank" rel="noopener noreferrer">Open LinkedIn</a>` : ""}<button type="button" class="ghost sv">Save</button></div></div>`;
     }).join("");
     $("drafts").querySelectorAll(".draft").forEach((el) => {
       const ta = el.querySelector("textarea"), ch = el.dataset.ch;
@@ -90,6 +90,13 @@
         if (op) op.href = ch === "x" ? "https://x.com/intent/post?text=" + encodeURIComponent(t) : "https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(t);
       };
       ta.oninput = upd; upd();
+      const opEl = el.querySelector(".op.li");
+      if (opEl) opEl.addEventListener("click", async () => {
+        const txt = ta.value;
+        try { await navigator.clipboard.writeText(txt); } catch (x) { try { ta.select(); document.execCommand("copy"); } catch (y) {} }
+        const old = opEl.textContent; opEl.textContent = "Copied! Opening LinkedIn composer...";
+        setTimeout(() => opEl.textContent = old, 2500);
+      });
       el.querySelector(".cp").onclick = async (e) => { try { await navigator.clipboard.writeText(ta.value); } catch (x) { ta.select(); document.execCommand("copy"); } e.target.textContent = "Copied ✓"; setTimeout(() => e.target.textContent = "Copy", 1400); };
       el.querySelector(".sv").onclick = (e) => { const a = store.get(); a.unshift({ text: ta.value, at: Date.now(), ch }); store.set(a); saved(); e.target.textContent = "Saved ✓"; setTimeout(() => e.target.textContent = "Save", 1400); };
     });

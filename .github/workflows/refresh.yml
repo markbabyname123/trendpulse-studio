@@ -16,7 +16,7 @@ permissions:
 concurrency: { group: refresh, cancel-in-progress: false }
 env:
   SITE_NAME: "TrendPulse Studio"
-  SITE_URL: "https://trendpulse-studio.pages.dev"
+  SITE_URL: "https://viralpostideas.com"
   GH_TOKEN: ${{ github.token }}
 jobs:
   build:
