@@ -878,6 +878,30 @@ PUB_FEEDS = [
     ("Gizmodo", "https://gizmodo.com/feed", "tech", "ai-tech"),
     ("Engadget", "https://www.engadget.com/rss.xml", "tech", "ai-tech"),
     ("Deadline", "https://deadline.com/feed/", "ent", "entertainment-pop-culture"),
+    # Added Dec 2026: more free official public RSS feeds from mainstream / viral publishers (headline + publisher + time + link only)
+    ("New York Post", "https://nypost.com/feed/", "top", None),
+    ("Page Six", "https://pagesix.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Entrepreneur", "https://www.entrepreneur.com/latest.rss", "business", "business-startups"),
+    ("Rolling Stone", "https://www.rollingstone.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Billboard", "https://www.billboard.com/feed/", "ent", "entertainment-pop-culture"),
+    ("E! News", "https://www.eonline.com/syndication/feeds/rssfeeds/topstories.xml", "ent", "entertainment-pop-culture"),
+    ("Vanity Fair", "https://www.vanityfair.com/feed/rss", "ent", "entertainment-pop-culture"),
+    ("IGN", "https://www.ign.com/rss/articles/feed", "gaming", "gaming-esports"),
+    ("Polygon", "https://www.polygon.com/rss/index.xml", "gaming", "gaming-esports"),
+    ("Kotaku", "https://kotaku.com/rss", "gaming", "gaming-esports"),
+    ("Screen Rant", "https://screenrant.com/feed/", "ent", "entertainment-pop-culture"),
+    ("ABC News", "https://abcnews.go.com/abcnews/topstories", "top", None),
+    ("NBC News", "https://feeds.nbcnews.com/nbcnews/public/news", "top", None),
+    ("The Guardian", "https://www.theguardian.com/world/rss", "top", None),
+    ("Yahoo News", "https://news.yahoo.com/rss/", "top", None),
+    ("The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml", "top", None),
+    ("Fox News", "https://moxie.foxnews.com/google-publisher/latest.xml", "top", None),
+    ("Axios", "https://api.axios.com/feed/", "top", None),
+    ("Time", "https://time.com/feed/", "top", None),
+    ("Business Insider", "https://www.businessinsider.com/rss", "business", "business-startups"),
+    ("Fortune", "https://fortune.com/feed/", "business", "business-startups"),
+    ("Inc.", "https://www.inc.com/rss/", "business", "business-startups"),
+    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "business", "investing-markets"),
 ]
 PUB_NAMES = sorted({f[0] for f in PUB_FEEDS} | {"BBC"}, key=len, reverse=True)
 PUB_STATUS = []   # per-feed result of the last fetch (for the build log / report)
@@ -888,6 +912,15 @@ PUB_DEV = re.compile(r"\b(linux|kernel|sysadmin|systemd|ubuntu|debian|kubernetes
                      r"self[- ]host\w*|homelab|raspberry pi|CVE-\d+|zero[- ]day|vulnerabilit\w*|exploit\w*|patches|patch tuesday|"
                      r"firmware|BIOS|compilers?|rust|golang|python|javascript|typescript|SQL|database|API|CLI|terminal|"
                      r"developers?|programming|open-weight|benchmarks?)\b", re.I)
+# Low-signal filler from the wider publisher set: shopping/gift listicles, advice columns, sports injury reports, photo galleries,
+# puzzles, and small local crime-blotter items. Keeps the feed on shareable mainstream stories.
+PUB_FILLER = re.compile(r"(^|\b)(\d+ (best|products|gifts|toys|things|reasons)\b|best .{0,40}\b(20\d\d|picks|deals)\b|gift guide|stocking stuffers?|"
+                        r"injury report|practice (report|thursday|wednesday|tuesday|monday|friday)|probable pitchers|box score|"
+                        r"photos:|in photos|photo gallery|live blog|hints,? clues|answers for|mini crossword|connections:|"
+                        r"here'?s (what|how|why) (founders|brands|you|small)|should you|how to (decide|influence|tell)|"
+                        r"discount codes?|promo codes?|\d+% off|\$\d+ off|black friday|cyber monday|\bsales?\b.{0,20}\b(now|live)\b|cheaper than)", re.I)
+PUB_FILLER_URL = re.compile(r"/(product-recommendations|shopping|deals|gift-guides?|coupons?|video|videos)/", re.I)
+PUB_PREFIX = re.compile(r"^\s*(WATCH|LIVE|PHOTOS|VIDEO)\s*:\s*", re.I)
 # Dropped sources: GitHub / IT / developer, academic, bureaucratic and crypto-bot content is not worth sharing for an average reader.
 DROPPED_SRC = ("GitHub", "Hacker News", "arXiv", "OpenAlex", "bioRxiv", "PubMed", "Federal Register", "SEC EDGAR", "Apple Books",
                "npm", "PyPI", "CoinGecko", "CoinPaprika", "CISA", "U.S. Treasury")
@@ -938,12 +971,12 @@ def _pub_caps(t):
 def _fetch_pub(feed):
     pub, url, sec, hint = feed
     try:
-        root = ET.fromstring(get(url, tries=2, timeout=20, headers={"User-Agent": "Mozilla/5.0 (compatible; TrendPulseStudio/2.0; +https://viralpostideas.com)"}))
+        root = ET.fromstring(get(url, tries=2, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; TrendPulseStudio/2.0; +https://viralpostideas.com)"}))
     except Exception as e:
         return feed, None, repr(e)[:100]
     rows = []
     for it in (root.findall(".//item") or root.findall(".//" + _ATOM + "entry"))[:30]:
-        t = clean(html.unescape(it.findtext("title") or it.findtext(_ATOM + "title") or ""), 170)
+        t = clean(PUB_PREFIX.sub("", html.unescape(it.findtext("title") or it.findtext(_ATOM + "title") or "")), 170)
         link = (it.findtext("link") or "").strip()
         if not link:
             for l in it.findall(_ATOM + "link"):
@@ -963,7 +996,7 @@ def publisher_headlines():
     import concurrent.futures as cf
     PUB_STATUS.clear(); PUB_ROWS.clear()
     allrows = []
-    with cf.ThreadPoolExecutor(max_workers=6) as ex:
+    with cf.ThreadPoolExecutor(max_workers=16) as ex:
         for feed, rows, err in ex.map(_fetch_pub, PUB_FEEDS):
             PUB_STATUS.append({"publisher": feed[0], "url": feed[1], "ok": rows is not None and len(rows) > 0, "items": len(rows or []), "error": err})
             print(f"  publisher feed {'OK  ' if rows else 'FAIL'} {feed[0]}: {len(rows or [])} {err}")
@@ -975,7 +1008,7 @@ def publisher_headlines():
             r["when"] = now
         r["age_h"] = max(0.0, (now - r["when"]).total_seconds() / 3600)
         k = (r["brand"], norm_t(r["t"]))
-        if r["age_h"] > 36 or PUB_JUNK.search(r["t"]) or PUB_DEV.search(r["t"]) or k in seen:
+        if r["age_h"] > 36 or PUB_JUNK.search(r["t"]) or PUB_DEV.search(r["t"]) or PUB_FILLER.search(r["t"]) or PUB_FILLER_URL.search(r["u"]) or k in seen:
             continue
         seen.add(k)
         r["k"], r["c"] = _pub_words(r["t"]), _pub_caps(r["t"])

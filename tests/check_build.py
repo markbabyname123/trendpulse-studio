@@ -134,4 +134,13 @@ _CANNED = ["My take:", "Agree or disagree", "The tools your competitors use next
 _found = [c for c in _CANNED if c in _tpl]
 check(not _found, "draft templates contain no canned filler / engagement-bait phrases" + (f" (found {_found})" if _found else ""))
 
+sys.path.insert(0, os.getcwd())
+import sources as _S
+_new = ["New York Post", "Page Six", "Entrepreneur", "Rolling Stone", "Billboard", "E! News", "Vanity Fair", "IGN", "Polygon", "Kotaku", "Screen Rant",
+        "ABC News", "NBC News", "The Guardian", "Yahoo News", "The New York Times", "Fox News", "Axios", "Time", "Business Insider", "Fortune", "Inc.", "MarketWatch"]
+_missing = [n for n in _new if n not in {f[0] for f in _S.PUB_FEEDS}]
+check(not _missing and len(_S.PUB_FEEDS) >= 40, f"publisher feed list includes the {len(_new)} newly added mainstream publishers ({len(_S.PUB_FEEDS)} feeds total)" + (f" (missing {_missing})" if _missing else ""))
+_srcs = open("dist/sources/index.html").read()
+check("New York Post" in _srcs and "Entrepreneur" in _srcs and "TechCrunch" in _srcs and "Mashable" in _srcs, "sources page lists New York Post, Entrepreneur, TechCrunch and Mashable")
+
 sys.exit(0 if ok else 1)
