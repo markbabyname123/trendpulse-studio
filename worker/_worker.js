@@ -24,7 +24,7 @@ const MAX_ITEMS = 40;
 const BANNED = /al[ -]?jazeera/i;   // Dec 11 2026: Al Jazeera removed at Daniel's request
 const FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
-  ["ABC News", "https://abcnews.go.com/abcnews/usheadlines"],
+  ["ABC News", "https://abcnews.com/abcnews/usheadlines"],
   ["CBS News", "https://www.cbsnews.com/latest/rss/us"],
   ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/us-news"],
   ["Fox News", "https://moxie.foxnews.com/google-publisher/us.xml"],
@@ -35,8 +35,8 @@ const FEEDS = [
   ["Sky News", "https://feeds.skynews.com/feeds/rss/home.xml"],
   ["PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"],
   ["The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"],
-  ["New York Post", "https://nypost.com/news/feed/"],
-  ["Washington Examiner", "https://www.washingtonexaminer.com/feed"],
+  ["New York Post", "https://nypost.com/us-news/feed/"],
+  ["Washington Examiner", "https://www.washingtonexaminer.com/feed/"],
   ["The Washington Times", "https://www.washingtontimes.com/rss/headlines/news/"],
   ["National Review", "https://www.nationalreview.com/feed/"],
   ["The Daily Wire", "https://www.dailywire.com/feeds/rss.xml"],
@@ -59,7 +59,16 @@ const FEEDS = [
   ["Los Angeles Times", "https://www.latimes.com/rss2.0.xml"],
   ["Yahoo News", "https://news.yahoo.com/rss/"],
   ["Forbes", "https://www.forbes.com/business/feed/"],
-  ["Time", "https://time.com/feed/"]
+  ["Time", "https://time.com/feed/"],
+  // finance / markets (added Dec 11 2026), direct URLs that do not redirect
+  ["Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=^GSPC&region=US&lang=en-US"],
+  ["The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain"],
+  ["Bloomberg", "https://www.bloomberg.com/feeds/markets/news.rss"],
+  ["Financial Times", "https://www.ft.com/markets?format=rss"],
+  ["Benzinga", "https://www.benzinga.com/feed"],
+  ["Investing.com", "https://www.investing.com/rss/news.rss"],
+  ["Seeking Alpha", "https://seekingalpha.com/market_currents.xml"],
+  ["CoinDesk", "https://feeds.feedburner.com/CoinDesk"]
 ];
 const SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
 const STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));

@@ -954,7 +954,30 @@ PUB_FEEDS = [
     ("Yahoo News", "https://news.yahoo.com/rss/", "breaking", None),
     ("Forbes", "https://www.forbes.com/business/feed/", "breaking", None),
     ("Time", "https://time.com/feed/", "breaking", None),
+    # Added Dec 11 2026 (Daniel: more finance breaking news). Every URL live-tested: direct HTTP 200 (no redirect), fresh finance/markets items.
+    ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=^GSPC&region=US&lang=en-US", "breaking", None),
+    ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "breaking", None),
+    ("The Wall Street Journal", "https://feeds.content.dowjones.io/public/rss/WSJcomUSBusiness", "breaking", None),
+    ("Bloomberg", "https://www.bloomberg.com/feeds/markets/news.rss", "breaking", None),
+    ("Bloomberg", "https://www.bloomberg.com/feeds/economics/news.rss", "breaking", None),
+    ("Financial Times", "https://www.ft.com/markets?format=rss", "breaking", None),
+    ("Financial Times", "https://www.ft.com/companies?format=rss", "breaking", None),
+    ("Seeking Alpha", "https://seekingalpha.com/market_currents.xml", "breaking", None),
+    ("Benzinga", "https://www.benzinga.com/feed", "breaking", None),
+    ("Investing.com", "https://www.investing.com/rss/news.rss", "breaking", None),
+    ("ZeroHedge", "https://feeds.feedburner.com/zerohedge/feed", "breaking", None),
+    ("CoinDesk", "https://feeds.feedburner.com/CoinDesk", "breaking", None),
+    ("Cointelegraph", "https://cointelegraph.com/rss", "breaking", None),
+    ("The Motley Fool", "https://www.fool.com/a/feeds/foolwatch?apikey=foolwatch-feed", "breaking", None),
+    ("Kiplinger", "https://www.kiplinger.com/feeds.xml", "breaking", None),
+    ("TheStreet", "https://www.thestreet.com/.rss/feed/a4a58455-5a41-4dfa-899c-86c49b653ed8.xml", "breaking", None),
+    ("CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "breaking", None),
+    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_bulletins", "breaking", None),
+    ("Investor's Business Daily", "https://www.investors.com/feed/", "breaking", None),
+    ("Quartz", "https://qz.com/rss", "breaking", None),
+    ("Fortune", "https://fortune.com/feed/fortune-feeds/?id=3230629", "breaking", None),
 ]
+
 
 BREAKING_SECS = ("top", "breaking")
 BRK_SOFT = re.compile(r"(^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|"
