@@ -211,8 +211,11 @@ def main():
             c["news"] = news
             results.setdefault(gt_name, []).append(c)
     S.attach_publisher_news(results.get("Wikipedia breakout spikes", []))
-    allc = [c for name, _ in S.SOURCES for c in results.get(name, []) if not S.dropped(c)]
+    allc = [c for name, _ in S.SOURCES for c in results.get(name, []) if not S.dropped(c) and not S.banned(c)]
     allc = [c for c in allc if not re.search(r"https?://([^/]*\.)?(github\.com|news\.ycombinator\.com|arxiv\.org|biorxiv\.org|npmjs\.com|pypi\.org)", c.get("url") or "")]
+    for c in allc:
+        if c.get("news"):
+            c["news"] = [n for n in c["news"] if not S.BANNED_PUB.search(n.get("s") or "") and "aljazeera" not in (n.get("u") or "").lower()]
     E.cross_source(allc)                      # "Confirmed across N sources"
     for c in allc:                            # Weighted Acceleration Viral Score (30/25/20/15/10)
         E.compose(c, prev_ids)
@@ -338,7 +341,7 @@ def main():
         state = "live"
         if len(items) < 3 and prev.get(key):
             have = {i["id"] for i in items}
-            items += [p for p in prev[key] if p["id"] not in have and not S.dropped(p)][: 6 - len(items)]
+            items += [p for p in prev[key] if p["id"] not in have and not S.dropped(p) and not S.banned(p)][: 6 - len(items)]
             state = "topped up from last update"
         for c in items:
             c.setdefault("ind", c.get("inds", [key])[0])
@@ -789,7 +792,7 @@ def brk_block(data, upd, limit, fill_note=""):
             f'<h2>🚨 Breaking News</h2><span class="brk-upd" id="brkUpd">Updated {esc(upd.strftime("%b %d, %H:%M UTC"))}</span>'
             f'<button type="button" class="brk-refresh" id="brkRefresh">↻ Refresh</button></div>'
             f'<ol class="brk-list" id="brkList">{lis}</ol>'
-            f'<div class="brk-foot">{cta}<span class="brk-src muted" id="brkSrc">National news services: BBC, ABC, CBS, NBC, Fox, NPR, Guardian, NYT, WaPo, Al Jazeera, Sky, PBS, WSJ</span></div></section>')
+            f'<div class="brk-foot">{cta}<span class="brk-src muted" id="brkSrc">National news services: BBC, ABC, CBS, NBC, Fox, NPR, Guardian, NYT, WaPo, Sky, PBS, WSJ, New York Post, Washington Examiner, Washington Times, National Review, Daily Wire, The Hill, Politico, CNBC, Axios and more</span></div></section>')
 
 
 def item_li(it, key):
@@ -944,7 +947,7 @@ def phase2_pages(data, allitems, fill, upd):
     bn = len(brk)
     bsrc = sorted({(h.get("source") or "").split(" · ")[0] for h in brk})
     body = brk_block(data, upd, 0) + ((f'<section class="mv-sec brk-archive"><h2>Stories from the latest site build</h2><ol class="trend-list static">' + "".join(hub_li(h) for h in brk) + "</ol></section>") if brk else "")
-    intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, Fox, NPR, The Guardian, The New York Times, The Washington Post, Al Jazeera, Sky News, PBS NewsHour and The Wall Street Journal), "
+    intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, Fox, NPR, The Guardian, The New York Times, The Washington Post, Sky News, New York Post, Washington Examiner, The Washington Times, National Review, The Daily Wire, The Hill, Politico, CNBC, Axios, PBS NewsHour and The Wall Street Journal), "
                "newest first. A story wears the 🚨 Breaking badge while its latest report is under 8 hours old." +
                (f" Right now: <b>{bn}</b> live stories from {esc(', '.join(bsrc[:6]))}." if bn else " Nothing qualifies this refresh; check back after the next update."))
     write_page(fill, "breaking-news", "Breaking News Today: Latest Headlines from Major News Services | TrendPulse Studio",
@@ -1128,6 +1131,19 @@ def render(data, archive=None):
     idmap = {st["id"]: st["slug"] for st in ranked if st["slug"] in slug_seen}  # every id ever issued for a live permalink
     json.dump(idmap, open("dist/data/idmap.json", "w"), separators=(",", ":"))
     json.dump({"updated": data["updated"], "stories": [st for st in ranked if st["slug"] in slug_seen]}, open("dist/data/archive.json", "w"), separators=(",", ":"))
+    # Compact url/title -> slug index of every archived story page, used by /api/breaking-news so live Breaking News
+    # cards (incl. the new conservative and general outlets) link to their permanent archived /story/ page whenever one exists.
+    _idx = {"u": {}, "t": {}}
+    for st in ranked:
+        if st.get("slug") and st["slug"] in slug_seen:
+            if st.get("url"):
+                _idx["u"].setdefault(st["url"].split("#")[0], st["slug"])
+            for n in st.get("news") or []:
+                if isinstance(n, dict) and n.get("u"):
+                    _idx["u"].setdefault(n["u"].split("#")[0], st["slug"])
+            if st.get("title"):
+                _idx["t"].setdefault(st["title"].lower().strip(), st["slug"])
+    json.dump(_idx, open("dist/data/story-index.json", "w"), separators=(",", ":"), ensure_ascii=False)
     shutil.copy("worker/_worker.js", "dist/_worker.js")
     open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*"],"exclude":[]}\n')
     persist_out = {}

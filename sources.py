@@ -921,12 +921,41 @@ PUB_FEEDS = [
     ("The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml", "breaking", None),
     ("The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "breaking", None),
     ("The Washington Post", "https://feeds.washingtonpost.com/rss/national", "breaking", None),
-    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "breaking", None),
     ("Sky News", "https://feeds.skynews.com/feeds/rss/home.xml", "breaking", None),
     ("Sky News", "https://feeds.skynews.com/feeds/rss/us.xml", "breaking", None),
     ("PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines", "breaking", None),
     ("The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml", "breaking", None),
+    # Added Dec 11 2026 (Daniel: remove Al Jazeera, add conservative + more general outlets). Every URL live-tested HTTP 200 with fresh RSS items.
+    ("New York Post", "https://nypost.com/news/feed/", "breaking", None),
+    ("Washington Examiner", "https://www.washingtonexaminer.com/feed", "breaking", None),
+    ("The Washington Times", "https://www.washingtontimes.com/rss/headlines/news/", "breaking", None),
+    ("National Review", "https://www.nationalreview.com/feed/", "breaking", None),
+    ("The Daily Wire", "https://www.dailywire.com/feeds/rss.xml", "breaking", None),
+    ("The Federalist", "https://thefederalist.com/feed/", "breaking", None),
+    ("RealClearPolitics", "https://www.realclearpolitics.com/index.xml", "breaking", None),
+    ("Breitbart", "https://feeds.feedburner.com/breitbart", "breaking", None),
+    ("Daily Caller", "https://dailycaller.com/feed/", "breaking", None),
+    ("Washington Free Beacon", "https://freebeacon.com/feed/", "breaking", None),
+    ("The Epoch Times", "https://feed.theepochtimes.com/us/feed", "breaking", None),
+    ("Just the News", "https://justthenews.com/rss.xml", "breaking", None),
+    ("Townhall", "https://townhall.com/feed", "breaking", None),
+    ("The Blaze", "https://www.theblaze.com/feeds/feed.rss", "breaking", None),
+    ("The Daily Signal", "https://www.dailysignal.com/feed/", "breaking", None),
+    ("RedState", "https://redstate.com/feed", "breaking", None),
+    ("Hot Air", "https://hotair.com/feed", "breaking", None),
+    ("PJ Media", "https://pjmedia.com/feed", "breaking", None),
+    ("The American Conservative", "https://www.theamericanconservative.com/feed/", "breaking", None),
+    ("The Hill", "https://thehill.com/homenews/feed/", "breaking", None),
+    ("Politico", "https://rss.politico.com/politics-news.xml", "breaking", None),
+    ("CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", "breaking", None),
+    ("Axios", "https://api.axios.com/feed/", "breaking", None),
+    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "breaking", None),
+    ("Los Angeles Times", "https://www.latimes.com/rss2.0.xml", "breaking", None),
+    ("Yahoo News", "https://news.yahoo.com/rss/", "breaking", None),
+    ("Forbes", "https://www.forbes.com/business/feed/", "breaking", None),
+    ("Time", "https://time.com/feed/", "breaking", None),
 ]
+
 BREAKING_SECS = ("top", "breaking")
 BRK_SOFT = re.compile(r"(^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|"
                       r"^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)", re.I)  # features, opinion and soft stories never wear Breaking
@@ -952,6 +981,15 @@ PUB_PREFIX = re.compile(r"^\s*(WATCH|LIVE|PHOTOS|VIDEO)\s*:\s*", re.I)
 # Dropped sources: GitHub / IT / developer, academic, bureaucratic and crypto-bot content is not worth sharing for an average reader.
 DROPPED_SRC = ("GitHub", "Hacker News", "arXiv", "OpenAlex", "bioRxiv", "PubMed", "Federal Register", "SEC EDGAR", "Apple Books",
                "npm", "PyPI", "CoinGecko", "CoinPaprika", "CISA", "U.S. Treasury")
+BANNED_PUB = re.compile(r"al[ -]?jazeera", re.I)   # Dec 11 2026: Al Jazeera removed from the site at Daniel's request
+
+
+def banned(c):
+    """True if a story is led by, or sourced from, a banned publisher (Al Jazeera)."""
+    if BANNED_PUB.search(c.get("source") or "") or "aljazeera" in (c.get("url") or "").lower():
+        return True
+
+
 def dropped(c):
     f = (c.get("source") or "").split(" · ")[0].strip()
     return f.startswith(DROPPED_SRC) or c.get("kind") in ("repo", "filing", "paper")

@@ -21,30 +21,45 @@ const FEED_TIMEOUT_MS = 4500;  // per feed
 const MAX_AGE_H = 12;          // only stories whose newest report is under 12 hours old
 const MAX_PER_SERVICE = 5;     // no single service floods the list
 const MAX_ITEMS = 40;
+const BANNED = /al[ -]?jazeera/i;   // Dec 11 2026: Al Jazeera removed at Daniel's request
 const FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
-  ["BBC News", "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml"],
   ["ABC News", "https://abcnews.go.com/abcnews/usheadlines"],
-  ["ABC News", "https://abcnews.go.com/abcnews/internationalheadlines"],
   ["CBS News", "https://www.cbsnews.com/latest/rss/us"],
-  ["CBS News", "https://www.cbsnews.com/latest/rss/world"],
-  ["CBS News", "https://www.cbsnews.com/latest/rss/politics"],
   ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/us-news"],
-  ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/world"],
-  ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/politics"],
   ["Fox News", "https://moxie.foxnews.com/google-publisher/us.xml"],
-  ["Fox News", "https://moxie.foxnews.com/google-publisher/world.xml"],
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
-  ["NPR", "https://feeds.npr.org/1004/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],
   ["The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"],
-  ["The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"],
   ["The Washington Post", "https://feeds.washingtonpost.com/rss/national"],
-  ["Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml"],
   ["Sky News", "https://feeds.skynews.com/feeds/rss/home.xml"],
-  ["Sky News", "https://feeds.skynews.com/feeds/rss/us.xml"],
   ["PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"],
-  ["The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"]
+  ["The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"],
+  ["New York Post", "https://nypost.com/news/feed/"],
+  ["Washington Examiner", "https://www.washingtonexaminer.com/feed"],
+  ["The Washington Times", "https://www.washingtontimes.com/rss/headlines/news/"],
+  ["National Review", "https://www.nationalreview.com/feed/"],
+  ["The Daily Wire", "https://www.dailywire.com/feeds/rss.xml"],
+  ["The Federalist", "https://thefederalist.com/feed/"],
+  ["RealClearPolitics", "https://www.realclearpolitics.com/index.xml"],
+  ["Breitbart", "https://feeds.feedburner.com/breitbart"],
+  ["Daily Caller", "https://dailycaller.com/feed/"],
+  ["Washington Free Beacon", "https://freebeacon.com/feed/"],
+  ["The Epoch Times", "https://feed.theepochtimes.com/us/feed"],
+  ["Just the News", "https://justthenews.com/rss.xml"],
+  ["Townhall", "https://townhall.com/feed"],
+  ["The Blaze", "https://www.theblaze.com/feeds/feed.rss"],
+  ["The Daily Signal", "https://www.dailysignal.com/feed/"],
+  ["RedState", "https://redstate.com/feed"],
+  ["The Hill", "https://thehill.com/homenews/feed/"],
+  ["Politico", "https://rss.politico.com/politics-news.xml"],
+  ["CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"],
+  ["Axios", "https://api.axios.com/feed/"],
+  ["MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"],
+  ["Los Angeles Times", "https://www.latimes.com/rss2.0.xml"],
+  ["Yahoo News", "https://news.yahoo.com/rss/"],
+  ["Forbes", "https://www.forbes.com/business/feed/"],
+  ["Time", "https://time.com/feed/"]
 ];
 const SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
 const STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
@@ -66,6 +81,7 @@ function parseFeed(xml, service) {
     const d = clean(tag(b, "pubDate") || tag(b, "dc:date") || tag(b, "published") || tag(b, "updated"));
     const t = Date.parse(d);
     if (!title || !/^https?:\/\//.test(link) || !t) continue;
+    if (BANNED.test(title) || /aljazeera/i.test(link)) continue;
     out.push({ title, url: link, source: service, t });
   }
   return out;
@@ -99,16 +115,32 @@ function drafts(it, link) {
   return { x, linkedin, hooks: hooks.map((h) => `${h}\n\n${link}`) };
 }
 
+const normTitle = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 async function staticSlugs(env, url) {
   const byUrl = {}, byTitle = {};
+  let stale = [], updated;
+  // 1) every archived story page (compact index written by each build), so live cards link to their permanent /story/ page
+  try {
+    const r = await env.ASSETS.fetch(new URL("/data/story-index.json", url));
+    if (r.ok) {
+      const ix = await r.json();
+      for (const [u, s] of Object.entries(ix.u || {})) byUrl[u] = s;
+      for (const [t, s] of Object.entries(ix.t || {})) byTitle[normTitle(t)] = s;
+    }
+  } catch (e) {}
+  // 2) the current build's stories (also the fallback list if every live feed is down)
   try {
     const r = await env.ASSETS.fetch(new URL("/data/trends.json", url));
-    if (!r.ok) return { byUrl, byTitle, stale: [] };
-    const d = await r.json();
-    const all = [].concat(d.breaking || [], d.home || [], ...(d.industries || []).map((i) => i.items || []));
-    for (const it of all) if (it.slug) { byUrl[it.url] = it.slug; byTitle[it.title.toLowerCase().trim()] = it.slug; }
-    return { byUrl, byTitle, stale: d.breaking || [], updated: d.updated };
-  } catch (e) { return { byUrl, byTitle, stale: [] }; }
+    if (r.ok) {
+      const d = await r.json();
+      updated = d.updated;
+      const all = [].concat(d.breaking || [], d.home || [], ...(d.industries || []).map((i) => i.items || []));
+      for (const it of all) if (it.slug) { byUrl[it.url] = it.slug; byTitle[normTitle(it.title)] = it.slug; }
+      stale = (d.breaking || []).filter((x) => !BANNED.test(x.source || "") && !/aljazeera/i.test(x.url || ""));
+    }
+  } catch (e) {}
+  return { byUrl, byTitle, stale, updated };
 }
 
 async function buildBreaking(env, url) {
@@ -138,7 +170,7 @@ async function buildBreaking(env, url) {
     if (items.length >= MAX_ITEMS) break;
   }
   const out = items.map((it) => {
-    const slug = byUrl[it.url] || byTitle[it.title.toLowerCase().trim()];
+    const slug = byUrl[it.url] || byUrl[it.url.split("#")[0]] || byTitle[normTitle(it.title)];
     const link = slug ? `${SITE}/story/${slug}/` : `${SITE}/breaking-news/`;
     return { id: hash(it.url), title: it.title, source: it.source, also: it.also, url: it.url, published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 60000)), slug: slug || null, link, drafts: drafts(it, link) };
   });
