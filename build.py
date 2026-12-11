@@ -957,7 +957,7 @@ def render(data, archive=None):
     ds = lambda d: json.dumps(d, separators=(",", ":")).replace("</", "<\\/")
     home_hero = (f'<section class="hero wrap">\n  <h1>See what\'s going viral right now. Post about it before everyone else does.</h1>\n'
                  f'  <p>Live breakout searches, traffic spikes, trending debates and market moves from {nsrc} free public sources, sorted into {len(data["industries"])} industries and scored for viral potential. '
-                 f'Pick a story and get hot takes, threads, polls, LinkedIn posts and newsletter blurbs written for you.</p>\n'
+                 f'Pick a story and get Twitter/X, Facebook, and LinkedIn posts, hot takes, threads, polls, and newsletter blurbs written for you.</p>\n'
                  f'  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n'
                  f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n</section>')
     home = {"{{TITLE}}": "TrendPulse Studio: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts",
