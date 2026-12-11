@@ -347,12 +347,22 @@ def main():
     home = curate_home(pool)
     archive = seed_archive(prev_archive())
     archive = {k: a for k, a in archive.items() if not S.dropped(a)}   # old GitHub / dev / academic / filing permalinks are retired
-    assign_slugs(out_ind, archive, home)
     empty = [i["key"] for i in out_ind if not i["items"]]
     if empty or live < MIN_SOURCES:
         sys.exit(f"Build stopped: empty industries {empty}, {live} live sources. Site keeps its last published data.")
+    breaking = sorted([c for c in pool if c.get("brk") and c.get("kind") == "headline"], key=lambda c: (c.get("brk_age_h") or 0, -c["score"]))
+    per_b, brk_list = {}, []
+    for c in breaking:  # newest first, max 5 per service so no single feed floods the Breaking tab
+        b = c.get("pubs", [_fam_of(c)])[0]
+        if per_b.get(b, 0) < 5:
+            per_b[b] = per_b.get(b, 0) + 1
+            brk_list.append(c)
+    brk_list = brk_list[:30]
+    assign_slugs(out_ind, archive, home + brk_list)
     data = {"site": SITE_NAME, "updated": S.NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": status, "industries": out_ind,
-            "home": [slim(c, (c.get("inds") or ["ai-tech"])[0]) for c in home]}
+            "home": [slim(c, (c.get("inds") or ["ai-tech"])[0]) for c in home],
+            "breaking": [slim(c, (c.get("inds") or ["ai-tech"])[0]) for c in brk_list]}
+    print(f"breaking news tab: {len(brk_list)} stories (" + ", ".join(sorted({(c.get('pubs') or [_fam_of(c)])[0] for c in brk_list})) + ")")
     print("homepage (curated): " + " | ".join(f"{h['title'][:50]} [{h['source']}]" for h in data["home"][:10]))
     if os.environ.get("TP_DRY"):
         json.dump(data, open("/tmp/tp_data.json", "w"), indent=1)
@@ -622,7 +632,7 @@ def share_row(text, label_prefix="Share on"):
 
 
 MEM = {}
-EXTRA = ("stat", "mv", "rk", "xs", "xsrc", "sb", "wt", "wq", "sp", "sps", "wd", "ratio")
+EXTRA = ("brk", "brk_age_h", "stat", "mv", "rk", "xs", "xsrc", "sb", "wt", "wq", "sp", "sps", "wd", "ratio")
 
 
 def stat_line(c):
@@ -711,6 +721,8 @@ def spark_svg(v, w=320, h=64, cls="spark"):
 
 def badges_html(st):
     b = []
+    if st.get("brk"):
+        b.append(BRK_BADGE)
     if st.get("rk"):
         b.append(f'<span class="bdg rk">#{st["rk"]} most viral now</span>')
     mv = st.get("mv") or {}
@@ -748,9 +760,13 @@ def context_html(st):
 
 
 
+BRK_BADGE = '<span class="bdg brk" title="Reported by a major news service in the last few hours">🚨 Breaking</span>'
+
+
 def item_li(it, key):
     mvt = (it.get("mv") or {}).get("txt")
     return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/story/{it["slug"]}/">{esc(it["title"])}</a>'
+            f'{" " + BRK_BADGE if it.get("brk") else ""}'
             f'{" <span class=" + chr(34) + "bdg mv" + chr(34) + ">" + esc(mvt) + "</span>" if mvt else ""}'
             f'<span class="m">{esc(it["metric"])} · <a href="{esc(it["url"])}" rel="noopener nofollow" target="_blank">{esc(it["source"])}</a>'
             f'{" · " + esc(it["date"]) if it["date"] else ""}</span></li>')
@@ -802,9 +818,9 @@ def movers_page(data, allitems, fill, upd_txt):
 
 
 # ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
-HUBNAV = ('<a href="/biggest-movers/">📈 Biggest Movers</a>' +
+HUBNAV = ('<a href="/breaking-news/">🚨 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
-TOPNAV = '<a href="/">Open the studio</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
+TOPNAV = '<a href="/">Open the studio</a><a href="/breaking-news/">🚨 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
@@ -826,7 +842,7 @@ def hub_li(it):
     extra = it.get("stat") or ""
     mvt = (it.get("mv") or {}).get("txt")
     xs = it.get("xs") or 1
-    tags = (f' <span class="bdg mv">{esc(mvt)}</span>' if mvt else "") + (f' <span class="bdg xs">✓ {xs} sources</span>' if xs >= 2 else "")
+    tags = (" " + BRK_BADGE if it.get("brk") else "") + (f' <span class="bdg mv">{esc(mvt)}</span>' if mvt else "") + (f' <span class="bdg xs">✓ {xs} sources</span>' if xs >= 2 else "")
     return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/story/{it["slug"]}/">{esc(it["title"])}</a>{tags}'
             f'<span class="m">{("📈 " + esc(extra) + " · ") if extra else ""}{esc(it["metric"])} · <a href="{esc(it["url"])}" rel="noopener nofollow" target="_blank">{esc(it["source"])}</a>'
             f'{" · " + esc(it["date"]) if it.get("date") else ""}</span></li>')
@@ -894,6 +910,20 @@ def phase2_pages(data, allitems, fill, upd):
         write_page(fill, key, title, desc, label, intro_t, body, "index, follow" if idx else "noindex, follow", foot, scripts if key == "on-this-day" else "")
         if idx:
             out.append(f"{SITE_URL}/{key}/")
+    # ---- /breaking-news/: fresh stories from breaking-news services, newest first
+    brk = sorted([h for h in data.get("breaking", []) if h.get("slug")], key=lambda h: (h.get("brk_age_h") or 0, -h["score"]))
+    bn = len(brk)
+    bsrc = sorted({(h.get("source") or "").split(" · ")[0] for h in brk})
+    body = (f'<section class="mv-sec"><h2>Latest breaking news</h2><ol class="trend-list static">' + "".join(hub_li(h) for h in brk) + "</ol></section>") if brk else ""
+    intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, Fox, NPR, The Guardian, The New York Times, The Washington Post, Al Jazeera, Sky News, PBS NewsHour and The Wall Street Journal), "
+               "newest first. A story wears the 🚨 Breaking badge while its latest report is under 8 hours old." +
+               (f" Right now: <b>{bn}</b> live stories from {esc(', '.join(bsrc[:6]))}." if bn else " Nothing qualifies this refresh; check back after the next update."))
+    write_page(fill, "breaking-news", "Breaking News Today: Latest Headlines from Major News Services | TrendPulse Studio",
+               "Breaking news from BBC, ABC, CBS, NBC, Fox, NPR, The Guardian and more, with ready-to-post drafts. Refreshed every 4 hours.", "🚨 Breaking News", intro_b, body,
+               "index, follow" if bn >= P.HUB_MIN else "noindex, follow", "")
+    counts["breaking-news"] = bn
+    if bn >= P.HUB_MIN:
+        out.append(f"{SITE_URL}/breaking-news/")
     # ---- RSS: all stories, daily digest, per topic x minimum score
     live = sorted(items, key=lambda x: -x["score"])
     open("dist/feed.xml", "w").write(P.rss("TrendPulse Studio: most viral stories right now", f"{SITE_URL}/feed.xml",
@@ -933,7 +963,7 @@ def render(data, archive=None):
     for ind in data["industries"]:
         for it in ind["items"]:
             allitems.setdefault(it["id"], it)
-    for it in data.get("home") or []:  # homepage-only stories (major-publisher headlines) need their own /story/<slug>/ page too
+    for it in (data.get("home") or []) + (data.get("breaking") or []):  # homepage-only stories (major-publisher headlines) need their own /story/<slug>/ page too
         if it.get("slug"):
             allitems.setdefault(it["id"], it)
     top = sorted(allitems.values(), key=lambda x: -x["score"])[:10]

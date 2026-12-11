@@ -902,7 +902,35 @@ PUB_FEEDS = [
     ("Fortune", "https://fortune.com/feed/", "business", "business-startups"),
     ("Inc.", "https://www.inc.com/rss/", "business", "business-startups"),
     ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "business", "investing-markets"),
+    # Added Dec 11 2026: breaking-news services (national wire / broadcast / newspaper hard-news feeds). Every URL live-tested HTTP 200 with fresh items.
+    ("BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml", "breaking", None),
+    ("BBC News", "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", "breaking", None),
+    ("ABC News", "https://abcnews.go.com/abcnews/usheadlines", "breaking", None),
+    ("ABC News", "https://abcnews.go.com/abcnews/internationalheadlines", "breaking", None),
+    ("CBS News", "https://www.cbsnews.com/latest/rss/us", "breaking", None),
+    ("CBS News", "https://www.cbsnews.com/latest/rss/world", "breaking", None),
+    ("CBS News", "https://www.cbsnews.com/latest/rss/politics", "breaking", None),
+    ("NBC News", "https://feeds.nbcnews.com/nbcnews/public/us-news", "breaking", None),
+    ("NBC News", "https://feeds.nbcnews.com/nbcnews/public/world", "breaking", None),
+    ("NBC News", "https://feeds.nbcnews.com/nbcnews/public/politics", "breaking", None),
+    ("Fox News", "https://moxie.foxnews.com/google-publisher/us.xml", "breaking", None),
+    ("Fox News", "https://moxie.foxnews.com/google-publisher/world.xml", "breaking", None),
+    ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
+    ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
+    ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
+    ("The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml", "breaking", None),
+    ("The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "breaking", None),
+    ("The Washington Post", "https://feeds.washingtonpost.com/rss/national", "breaking", None),
+    ("Al Jazeera", "https://www.aljazeera.com/xml/rss/all.xml", "breaking", None),
+    ("Sky News", "https://feeds.skynews.com/feeds/rss/home.xml", "breaking", None),
+    ("Sky News", "https://feeds.skynews.com/feeds/rss/us.xml", "breaking", None),
+    ("PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines", "breaking", None),
+    ("The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml", "breaking", None),
 ]
+BREAKING_SECS = ("top", "breaking")
+BRK_SOFT = re.compile(r"(^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|"
+                      r"^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)", re.I)  # features, opinion and soft stories never wear Breaking
+BREAKING_MAX_H = 8   # a story only wears the Breaking badge while its newest headline is this fresh
 PUB_NAMES = sorted({f[0] for f in PUB_FEEDS} | {"BBC"}, key=len, reverse=True)
 PUB_STATUS = []   # per-feed result of the last fetch (for the build log / report)
 PUB_ROWS = []     # every kept publisher headline (for matching Trends / Wikipedia topics)
@@ -998,7 +1026,7 @@ def publisher_headlines():
     allrows = []
     with cf.ThreadPoolExecutor(max_workers=16) as ex:
         for feed, rows, err in ex.map(_fetch_pub, PUB_FEEDS):
-            PUB_STATUS.append({"publisher": feed[0], "url": feed[1], "ok": rows is not None and len(rows) > 0, "items": len(rows or []), "error": err})
+            PUB_STATUS.append({"publisher": feed[0], "url": feed[1], "sec": feed[2], "ok": rows is not None and len(rows) > 0, "items": len(rows or []), "error": err})
             print(f"  publisher feed {'OK  ' if rows else 'FAIL'} {feed[0]}: {len(rows or [])} {err}")
             allrows += rows or []
     now = dt.datetime.utcnow()
@@ -1035,7 +1063,15 @@ def publisher_headlines():
         lead = c[0]  # newest headline leads
         n = len(pubs)
         age = lead["age_h"]
-        score = 52 + 9 * (n - 1) + max(0, 10 - age * 0.6) + (2 if lead["sec"] == "top" else 0)
+        # Breaking: fresh hard news. Either a breaking-news-service feed carried it (US / World / Politics desks) in the last BREAKING_MAX_H hours,
+        # or 2+ major news services ran it within that window.
+        fresh_news = [r for r in c if r["sec"] in BREAKING_SECS and r["age_h"] <= BREAKING_MAX_H]
+        fresh_news = [r for r in fresh_news if not BRK_SOFT.search(r["t"])]
+        brk = bool(fresh_news) and (any(r["sec"] == "breaking" for r in fresh_news) or len({r["brand"] for r in fresh_news}) >= 2)
+        if brk and lead["sec"] not in BREAKING_SECS:
+            lead = min(fresh_news, key=lambda r: r["age_h"])  # a breaking story is led by the news service that reported it, not a sports/business desk
+            age = lead["age_h"]
+        score = 52 + 9 * (n - 1) + max(0, 10 - age * 0.6) + (2 if lead["sec"] in BREAKING_SECS else 0) + (3 if brk else 0)
         ago = "just now" if age < 1 else f"{int(round(age))}h ago"
         if n >= 2:
             metric = f"Covered by {n} major publishers"
@@ -1049,11 +1085,16 @@ def publisher_headlines():
                   metric, note, score, "headline", ctx=lead["t"], hint=hint, topic=lead["t"])
         cd["pubs"] = pubs
         cd["npubs"] = n
+        if brk:
+            cd["brk"] = 1
+            cd["brk_age_h"] = round(min(r["age_h"] for r in fresh_news), 1)
         cd["pub_age_h"] = round(age, 1)
         if others:
             cd["news"] = [{"h": r["t"], "s": r["pub"], "u": r["u"], "pub": 1} for r in others[:3]]
         out.append(cd)
     multi = sum(1 for c in out if c["npubs"] >= 2)
+    nb = sum(1 for c in out if c.get("brk"))
+    print(f"Breaking news: {nb} stories flagged from {sum(1 for s in PUB_STATUS if s['ok'] and s['sec'] == 'breaking')}/{sum(1 for f in PUB_FEEDS if f[2] == 'breaking')} breaking-news feeds")
     print(f"Publisher headlines: {len(rows)} kept from {sum(1 for s in PUB_STATUS if s['ok'])}/{len(PUB_FEEDS)} feeds, {len(out)} stories, {multi} covered by 2+ publishers")
     return sorted(out, key=lambda c: -c["score"])
 
@@ -1090,7 +1131,7 @@ def attach_publisher_news(wiki_rows):
     print(f"Wikipedia: {got} of {len(wiki_rows)} spike stories have recent publisher-headline context")
 
 SOURCES = [
-    ("Major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, Ars Technica, Variety, THR, ESPN)", publisher_headlines),
+    ("Major publishers and breaking-news services (NPR, BBC, CBS, ABC, NBC, Fox, CNBC, TechCrunch, The Verge, Variety, ESPN)", publisher_headlines),
     ("Google Trends (US + 5 states)", google_trends), ("Bluesky trending topics", bluesky_trends), ("Wikipedia breakout spikes", wiki_spikes),
     ("Mastodon trending links", mastodon_links), ("Spaceflight News API", space_news), ("Launch Library 2", launches),
     ("USGS earthquakes", quakes), ("NOAA severe weather alerts", noaa_alerts), ("CPSC recalls", cpsc_recalls), ("openFDA Class I recalls", fda_recalls),

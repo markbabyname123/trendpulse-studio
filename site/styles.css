@@ -66,7 +66,7 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 
 /* Context layers: movement badges, score math, 30-day sparkline, quick facts, share card, Biggest Movers */
 .bdgs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}.bdg{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;color:var(--text);background:#111a33;white-space:nowrap}
-.bdg.up{color:#4ade80;border-color:#166534}.bdg.dn{color:#f87171;border-color:#7f1d1d}.bdg.xs{color:#fbbf24;border-color:#92400e}.bdg.rk{color:#93c5fd;border-color:#1e3a8a}
+.bdg.up{color:#4ade80;border-color:#166534}.bdg.dn{color:#f87171;border-color:#7f1d1d}.bdg.xs{color:#fbbf24;border-color:#92400e}.bdg.rk{color:#93c5fd;border-color:#1e3a8a}.bdg.brk{color:#fca5a5;border-color:#991b1b;background:#2a1118}
 .trend-list .bdg{font-size:11px;padding:1px 8px;margin-left:4px;vertical-align:middle}
 .sbx{font-size:13px;color:var(--muted);margin:6px 0}.statline{font-size:15px;font-weight:600;margin:4px 0 8px}
 .ctx-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0;max-width:900px}

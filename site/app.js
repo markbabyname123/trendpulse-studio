@@ -5,7 +5,7 @@
   const params = new URLSearchParams(location.search);
   const sidEl = document.getElementById("story-id");
   const STORY_ID = sidEl ? JSON.parse(sidEl.textContent) : null;   // set on /story/<slug>/ pages
-  let byKey, pool, ALL, TOP;
+  let byKey, pool, ALL, TOP, BRK;
   window.IND_LABELS = {};
   const storyUrl = (it) => "/story/" + it.slug + "/";
   // Every copied or shared post links back to our own page (SEO), never to the third-party publisher.
@@ -21,6 +21,8 @@
     // Homepage: server-curated mainstream news order (major-publisher headlines, multi-publisher stories first). Falls back to score order.
     const HOME = Array.isArray(DATA.home) && DATA.home.length ? DATA.home : ALL.slice(0, 40);
     HOME.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; });
+    BRK = { key: "breaking", label: "Breaking News", emoji: "🚨", blurb: "Fresh hard news from major news services (BBC, ABC, CBS, NBC, Fox, NPR, The Guardian, The New York Times and more), newest first. Stories wear the Breaking badge while the latest report is under 8 hours old.", items: Array.isArray(DATA.breaking) ? DATA.breaking : [] };
+    BRK.items.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; });
     TOP = { key: "top", label: "Most Viral Right Now", emoji: "🔥", blurb: "Breaking news from major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, ESPN, Variety and more). Stories covered by several publishers or also trending on Google, Wikipedia or social rank first.", items: HOME };
   }
   setData(DATA);
@@ -37,10 +39,10 @@
   const store = { get: () => { try { return JSON.parse(localStorage.getItem("tp_saved") || "[]"); } catch (e) { return []; } },
                   set: (v) => localStorage.setItem("tp_saved", JSON.stringify(v.slice(0, 60))) };
   const badge = (s) => s >= 85 ? "fire" : s >= 70 ? "hot" : "warm";
-  const cur = () => tab === "top" ? TOP : byKey[tab];
+  const cur = () => tab === "top" ? TOP : tab === "breaking" ? BRK : byKey[tab];
 
   function pills() {
-    const all = [TOP].concat(DATA.industries);
+    const all = [TOP].concat(BRK.items.length ? [BRK] : [], DATA.industries);
     $("tabs").innerHTML = all.map((i) => `<button role="tab" type="button" data-k="${i.key}" class="${i.key === tab ? "on" : ""}">${i.emoji} ${esc(i.label)}${i.key === "top" ? "" : ` <small>${i.items.length}</small>`}</button>`).join("");
     $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { tab = b.dataset.k; q = ""; $("q").value = ""; pills(); list(); const f = visible()[0]; if (f) pick(f.id, true); });
   }
@@ -51,6 +53,7 @@
       items = ALL.filter((it) => { const hay = (it.title + " " + it.topic + " " + it.note + " " + ((it.news || []).map((n) => n.h).join(" ")) + " " + it.source + " " + (window.IND_LABELS[it.ind] || "")).toLowerCase(); return words.every((w) => hay.includes(w)); });
     } else items = cur().items.slice();
     if (sort === "new") items.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.score - a.score);
+    else if (tab === "breaking" && !q) { /* keep server order: newest first */ }
     else if (q || tab !== "top" || !(Array.isArray(DATA.home) && DATA.home.length)) items.sort((a, b) => b.score - a.score);
     return items;
   }
@@ -70,6 +73,7 @@
   function extraChips(it) {
     let x = "";
     const mv = it.mv || {};
+    if (it.brk) x += `<span class="bdg brk" title="Reported by a major news service in the last few hours">🚨 Breaking</span>`;
     if (mv.txt) x += `<span class="bdg mv ${(mv.d || 0) > 0 || mv.new ? "up" : (mv.d || 0) < 0 ? "dn" : ""}" title="${esc(mv.long || "")}">${esc(mv.txt)}</span>`;
     if ((it.xs || 1) >= 2) x += `<span class="bdg xs" title="${esc((it.xsrc || []).join(", "))}">✓ Confirmed across ${it.xs} sources</span>`;
     if (it.sp) x += `<span class="chip" title="30-day Wikipedia pageviews${it.sps && it.sps.surge7 != null ? ", 7-day change " + it.sps.surge7 + "%" : ""}">${miniSpark(it.sp)}${it.sps && it.sps.surge7 != null ? ` ${it.sps.s7 || it.sps.surge7 + "%"} 7d` : ""}</span>`;
@@ -242,7 +246,7 @@
     fetch("/data/trends.json").then((r) => r.ok ? r.json() : null).then((d) => {
       if (!d || !d.industries) return;
       setData(d); keepStory();
-      if (!byKey[tab]) tab = "top";
+      if (!byKey[tab] && !(tab === "breaking" && BRK.items.length)) tab = "top";
       $("statStories").textContent = ALL.length;
       pills(); list(); drafts();
     }).catch(() => {});
