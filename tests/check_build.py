@@ -20,7 +20,7 @@ home = open("dist/index.html").read()
 check('content="index, follow"' in home and "/biggest-movers/" in home, "home is indexable and links to /biggest-movers/")
 check(all(f'data-ch="{c}"' in home for c in ("hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "generator tabs present")
 check("share.js" not in home and not os.path.exists("dist/share.js") and 'id="shareTools"' not in home, "share-card PNG UI (share.js) removed")
-check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}h"', home) is not None, "app.js cache-busted with new version suffix")
+check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}i"', home) is not None, "app.js cache-busted with new version suffix")
 check(not any("Download Share Card" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.html", recursive=True)), "no Download Share Card button anywhere")
 check('id="copyPostStats"' in open("dist/app.js").read() and "Copy post with stats" not in home and "Copy post with stats" not in open("dist/app.js").read(), "'Copy Post' control present (in the compact story header)")
 mv = open("dist/biggest-movers/index.html").read()
@@ -142,5 +142,41 @@ _missing = [n for n in _new if n not in {f[0] for f in _S.PUB_FEEDS}]
 check(not _missing and len(_S.PUB_FEEDS) >= 40, f"publisher feed list includes the {len(_new)} newly added mainstream publishers ({len(_S.PUB_FEEDS)} feeds total)" + (f" (missing {_missing})" if _missing else ""))
 _srcs = open("dist/sources/index.html").read()
 check("New York Post" in _srcs and "Entrepreneur" in _srcs and "TechCrunch" in _srcs and "Mashable" in _srcs, "sources page lists New York Post, Entrepreneur, TechCrunch and Mashable")
+
+# --- story pages + share previews (og:title = headline, real PNG og:image) ---
+import html as _html
+from PIL import Image as _Im
+_dd = _j.load(open("dist/data/trends.json"))
+_all = _dd["home"] + [it for i in _dd["industries"] for it in i["items"]]
+_nopage = [it["slug"] for it in _all if not it.get("slug") or not os.path.exists(f"dist/story/{it['slug']}/index.html")]
+check(not _nopage, f"every story on the homepage and industry tabs has its own /story/<slug>/ page ({len(_all)} stories)" + (f" (missing {_nopage[:5]})" if _nopage else ""))
+_badt, _badimg, _badmeta = [], [], []
+for it in _all:
+    p = f"dist/story/{it.get('slug')}/index.html"
+    if not os.path.exists(p):
+        continue
+    h = open(p).read()
+    m = re.search(r'<meta property="og:title" content="([^"]*)"', h)
+    tt = re.search(r"<title>([^<]*)</title>", h)
+    tw = re.search(r'<meta name="twitter:title" content="([^"]*)"', h)
+    if not m or _html.unescape(m.group(1)) != it["title"] or "TrendPulse Studio" in m.group(1) or _html.unescape(tt.group(1)) != it["title"] or _html.unescape(tw.group(1)) != it["title"]:
+        _badt.append(it["slug"])
+    mi = re.search(r'<meta property="og:image" content="https://viralpostideas\.com(/[^"]+)"', h)
+    f = "dist" + mi.group(1) if mi else ""
+    if not (f.endswith(".png") and os.path.exists(f) and open(f, "rb").read(8) == b"\x89PNG\r\n\x1a\n" and _Im.open(f).size == (1200, 630)):
+        _badimg.append(it["slug"])
+    if (f'property="og:url" content="https://viralpostideas.com/story/{it["slug"]}/"' not in h or 'property="og:type" content="article"' not in h
+            or 'property="og:site_name" content="Viral Post Ideas"' not in h or 'name="twitter:card" content="summary_large_image"' not in h
+            or 'property="og:image:width" content="1200"' not in h or 'property="og:image:height" content="630"' not in h):
+        _badmeta.append(it["slug"])
+check(not _badt, "every story page <title>, og:title and twitter:title = the exact story headline" + (f" (bad {_badt[:5]})" if _badt else ""))
+check(not _badimg, "every story page og:image is an existing 1200x630 PNG" + (f" (bad {_badimg[:5]})" if _badimg else ""))
+check(not _badmeta, "every story page has og:url=/story/<slug>/, og:type=article, og:site_name=Viral Post Ideas, summary_large_image" + (f" (bad {_badmeta[:5]})" if _badmeta else ""))
+_home = open("dist/index.html").read()
+check(open("dist/og-default.png", "rb").read(8) == b"\x89PNG\r\n\x1a\n" and 'og-default.png' in _home, "homepage has a default 1200x630 PNG og:image")
+_app = open("dist/app.js").read()
+check('const SITE = "https://viralpostideas.com"' in _app and 'SITE + (st && st.slug ? storyUrl(st) : "/")' in _app, "share links (Facebook/LinkedIn/X/Copy) use https://viralpostideas.com/story/<slug>/")
+
+check("linkedin.com/feed/?shareActive=true&text=" in open("dist/app.js").read() and "sharing/share-offsite" not in open("dist/app.js").read(), "LinkedIn share opens the composer with the draft text prefilled")
 
 sys.exit(0 if ok else 1)

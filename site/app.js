@@ -110,8 +110,9 @@
     if (xLength(t) > 280) s -= 12;
     return Math.max(0, Math.min(100, s));
   }
-  // LinkedIn: share-offsite always opens the share-post dialog (it only accepts a link, so the full draft is copied to the clipboard on click).
-  const LI_URL = (u) => "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(u);
+  // LinkedIn: open the feed composer with the full draft text prefilled (share-offsite only accepted a bare URL).
+  // The viralpostideas.com/story/<slug>/ link inside the text gives LinkedIn the story's OG headline + preview card.
+  const LI_URL = (u, t) => "https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(t || u);
   // Facebook: sharer.php takes the link in u (quote is passed along but Facebook may ignore it, hence the clipboard copy on click).
   const FB_URL = (u, t) => "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(u) + "&quote=" + encodeURIComponent(t);
   const withCopy = (a, msg) => { if (!a) return; a.addEventListener("click", async () => {
@@ -125,7 +126,7 @@
   const enc = encodeURIComponent;
   const PL = {
     x: ["Share on X", "xx", (u, t) => "https://x.com/intent/post?text=" + enc(t)],
-    linkedin: ["Share on LinkedIn", "li", (u, t) => LI_URL(u)],
+    linkedin: ["Share on LinkedIn", "li", (u, t) => LI_URL(u, t)],
     facebook: ["Share on Facebook", "fb", (u, t) => FB_URL(u, t)],
     tiktok: ["TikTok upload", "tt", () => "https://www.tiktok.com/upload"],
     youtube: ["YouTube upload", "yt", () => "https://www.youtube.com/upload"],

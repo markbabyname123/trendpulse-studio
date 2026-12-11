@@ -415,6 +415,118 @@ def curate_home(pool, limit=40):
 
 
 
+# ---------------------------------------------------------------- share preview cards (Open Graph / Twitter) as real 1200x630 PNGs
+OG_FONTS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]
+OG_FONTS_R = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"]
+
+
+def og_image_tags(path, alt):
+    u = SITE_URL + path
+    return (f'<meta property="og:image" content="{u}"><meta property="og:image:secure_url" content="{u}">'
+            f'<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+            f'<meta property="og:image:alt" content="{esc(alt)}">'
+            f'<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{u}"><meta name="twitter:image:alt" content="{esc(alt)}">')
+
+
+def og_desc(st):
+    """Clean factual preview line: publisher + coverage / trend stat."""
+    src = (st.get("source") or "").split(" · ")
+    pub = src[1].strip() if src[0] == "Mastodon trending" and len(src) > 1 else src[0]
+    bits = [f"Reported by {pub}" if st.get("kind") == "headline" else f"Source: {pub.replace(' trending', '').replace(' pageviews', '')}"]
+    cov = re.sub(r"^📰 ", "", st.get("stat") or "")
+    m = re.match(r"Covered by \d+ major publishers", st.get("metric") or "")
+    if cov.startswith("Covered by"):
+        bits.append(cov.split(" · also")[0])
+    elif m:
+        bits.append(m.group(0))
+    elif cov and not cov.startswith("New on the board") and cov != st.get("title"):
+        bits.append(cov[0].upper() + cov[1:])
+    elif st.get("metric") and st.get("metric") != st.get("title"):
+        mt = st["metric"]
+        if pub and mt.startswith(pub + " · "):
+            mt = mt[len(pub) + 3:]
+            mt = ("Published " + mt) if re.match(r"(just now|\d+[hd] ago)", mt) else mt
+        bits.append(mt)
+    bits.append("Ready-to-post drafts on viralpostideas.com")
+    out = []
+    for b in (b.strip() for b in bits if b):
+        if any(b in o for o in out):
+            continue
+        out = [o for o in out if o not in b] + [b]
+    return " · ".join(out)
+
+
+def _og_font(paths, size):
+    from PIL import ImageFont
+    for p in paths:
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
+
+
+def _og_wrap(draw, text, font, width):
+    lines, cur = [], ""
+    for w in text.split():
+        t = (cur + " " + w).strip()
+        if draw.textlength(t, font=font) <= width or not cur:
+            cur = t
+        else:
+            lines.append(cur); cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def og_card(path, st):
+    """1200x630 PNG share card: dark editorial background, headline, publisher badge, viralpostideas.com footer."""
+    from PIL import Image, ImageDraw
+    W, H = 1200, 630
+    img = Image.new("RGB", (W, H), (11, 17, 32))
+    d = ImageDraw.Draw(img)
+    for y in range(H):  # subtle vertical gradient
+        k = y / H
+        d.line([(0, y), (W, y)], fill=(int(11 + 10 * k), int(17 + 12 * k), int(32 + 22 * k)))
+    d.rectangle([0, 0, 16, H], fill=(34, 211, 238))
+    brand = _og_font(OG_FONTS, 34)
+    d.text((72, 52), "Viral Post Ideas", font=brand, fill=(34, 211, 238))
+    if st is None:
+        head, badge = "What's going viral right now", "Mainstream news · ready-to-post drafts"
+    else:
+        head = st["title"]
+        src = (st.get("source") or "").split(" · ")
+        pub = src[1].strip() if src[0] == "Mastodon trending" and len(src) > 1 else src[0].replace(" trending", "")
+        cov = re.sub(r"^📰 ", "", st.get("stat") or "")
+        badge = pub + ("  ·  " + cov.split(":")[0].split(" · also")[0] if cov.startswith("Covered by") else "")
+    # publisher badge
+    bf = _og_font(OG_FONTS, 28)
+    bw = d.textlength(badge, font=bf)
+    d.rounded_rectangle([72, 124, 72 + bw + 40, 176], radius=26, fill=(30, 41, 59), outline=(51, 65, 85), width=2)
+    d.text((92, 133), badge, font=bf, fill=(226, 232, 240))
+    # headline: shrink until it fits in <= 4 lines inside the area between the badge and the footer
+    top, bottom = 212, H - 116
+    size = 72
+    while True:
+        hf = _og_font(OG_FONTS, size)
+        lines = _og_wrap(d, head, hf, W - 150)
+        lh = int(size * 1.2)
+        if (len(lines) <= 4 and len(lines) * lh <= bottom - top) or size <= 36:
+            break
+        size -= 4
+    while len(lines) * lh > bottom - top and len(lines) > 1:
+        lines = lines[:-1]; lines[-1] = lines[-1].rstrip(" .,") + "…"
+    y = top + max(0, (bottom - top - len(lines) * lh) // 2)
+    for ln in lines:
+        d.text((72, y), ln, font=hf, fill=(248, 250, 252))
+        y += lh
+    d.line([(72, H - 92), (W - 72, H - 92)], fill=(51, 65, 85), width=2)
+    ff = _og_font(OG_FONTS_R, 28)
+    d.text((72, H - 70), "viralpostideas.com", font=ff, fill=(148, 163, 184))
+    tag = "Story + ready-to-post drafts"
+    d.text((W - 72 - d.textlength(tag, font=ff), H - 70), tag, font=ff, fill=(148, 163, 184))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    img.convert("P", palette=Image.ADAPTIVE, colors=128).save(path, "PNG", compress_level=3)
+
+
 def share_row(text, label_prefix="Share on"):
     """Compact native share links for a ready-to-post hook (hub pages)."""
     q = urllib.parse.quote
@@ -734,6 +846,9 @@ def render(data, archive=None):
     for ind in data["industries"]:
         for it in ind["items"]:
             allitems.setdefault(it["id"], it)
+    for it in data.get("home") or []:  # homepage-only stories (major-publisher headlines) need their own /story/<slug>/ page too
+        if it.get("slug"):
+            allitems.setdefault(it["id"], it)
     top = sorted(allitems.values(), key=lambda x: -x["score"])[:10]
     seo = ('<h2>Trending now by industry</h2><section class="seo-sec"><h2>Most viral right now</h2><ol>' + "".join(item_li(it, it["ind"]) for it in top) + "</ol></section>" +
            "".join(f'<section class="seo-sec"><h2><a href="/industry/{i["key"]}/">{i["emoji"]} {esc(i["label"])}</a></h2><ol>' +
@@ -742,9 +857,10 @@ def render(data, archive=None):
     rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc),
            "{{HUBNAV}}": HUBNAV, "{{TOPNAV}}": TOPNAV, "{{ALERTS}}": ""}
 
-    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "h"
+    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "i"
 
     def fill(t):
+        t = t.replace("{{OGIMAGE}}", og_image_tags("/og-default.png", "Viral Post Ideas"))
         for a, b in rep.items():
             t = t.replace(a, b)
         for a in ("/styles.css", "/templates.js", "/app.js", "/alerts.js"):
@@ -761,7 +877,8 @@ def render(data, archive=None):
             "{{DESC}}": "Live mainstream news and breakout trends from major publishers, Google Trends, Wikipedia, Bluesky, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.",
             "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "TrendPulse Studio: what's going viral right now",
             "{{OGDESC}}": "Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.", "{{OGTYPE}}": "website",
-            "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": ""}
+            "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": og_image_tags("/og-default.png", "Viral Post Ideas: what's going viral right now")}
+    og_card("dist/og-default.png", None)
     page_alerts = ALERTS_HTML
     page = tpl
     for a, b in home.items():
@@ -802,10 +919,11 @@ def render(data, archive=None):
             keep.append(st)
     ind_by_key = {i["key"]: i for i in data["industries"]}
     story_urls, thin = [], []
+    og_jobs = []
     for st in keep:
         ind = ind_by_key.get(st.get("ind")) or data["industries"][0]
         url = f"{SITE_URL}/story/{st['slug']}/"
-        title = f"{st['title']} | TrendPulse Studio"
+        title = st["title"]   # the story headline itself (share previews and browser tabs show the headline)
         desc = f"{why_text(st)} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
         old = "" if st["id"] in live_ids else f'<p class="muted">This story was trending on {esc(st.get("seen", ""))}. <a href="/">See what is going viral right now.</a></p>'
         hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">TrendPulse Studio</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
@@ -821,19 +939,24 @@ def render(data, archive=None):
         slice_ = {"site": data["site"], "updated": data["updated"], "sources": data["sources"],
                   "industries": [{k: v for k, v in ind.items() if k != "items"} | {"items": [x for x in ind["items"] if x["id"] != st["id"]][:11] + [{k: st[k] for k in st if k not in ("seen",)}]}]}
         pg = tpl
-        for a, b in {"{{TITLE}}": esc(title), "{{DESC}}": esc(desc), "{{CANON}}": url, "{{OGTITLE}}": esc(st["title"] + " | TrendPulse Studio"),
-                     "{{OGDESC}}": esc(desc), "{{OGTYPE}}": "article",
+        for a, b in {"{{TITLE}}": esc(title), "{{DESC}}": esc(desc), "{{CANON}}": url, "{{OGTITLE}}": esc(st["title"]),
+                     "{{OGDESC}}": esc(og_desc(st)), "{{OGTYPE}}": "article",
                      "{{STORY_JSON}}": '<script id="story-id" type="application/json">' + ds(st["id"]) + "</script>",
                      "{{ROBOTS}}": "index, follow" if enriched(st) else "noindex, follow",
-                     "{{EXTRA_META}}": f'<meta property="article:modified_time" content="{esc(data["updated"] if st["id"] in live_ids else st.get("seen", day))}">'}.items():
+                     "{{EXTRA_META}}": f'<meta property="article:modified_time" content="{esc(data["updated"] if st["id"] in live_ids else st.get("seen", day))}">' + og_image_tags(f"/og/story/{st['slug']}.png", st["title"])}.items():
             pg = pg.replace(a, b)
         pg = pg.replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
+        og_jobs.append((f"dist/og/story/{st['slug']}.png", st))
         os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
         open(f"dist/story/{st['slug']}/index.html", "w").write(pg)
         if enriched(st):
             story_urls.append((url, st.get("seen", day)))
         else:
             thin.append(url)
+    t0 = time.time()
+    with cf.ThreadPoolExecutor(max_workers=8) as ex:
+        list(ex.map(lambda j: og_card(*j), og_jobs))
+    print(f"og cards: {len(og_jobs)} story PNGs in {time.time() - t0:.1f}s")
     idmap = {st["id"]: st["slug"] for st in ranked if st["slug"] in slug_seen}  # every id ever issued for a live permalink
     json.dump(idmap, open("dist/data/idmap.json", "w"), separators=(",", ":"))
     json.dump({"updated": data["updated"], "stories": [st for st in ranked if st["slug"] in slug_seen]}, open("dist/data/archive.json", "w"), separators=(",", ":"))
