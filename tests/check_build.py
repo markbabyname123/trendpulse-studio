@@ -1,3 +1,4 @@
+import re
 """Post-build checks for dist/: core pages, Biggest Movers, story-page context blocks, SEO hygiene (robots vs sitemap), JSON data files."""
 import glob, json, os, re, sys
 
@@ -178,5 +179,32 @@ _app = open("dist/app.js").read()
 check('const SITE = "https://viralpostideas.com"' in _app and 'SITE + (st && st.slug ? storyUrl(st) : "/")' in _app, "share links (Facebook/LinkedIn/X/Copy) use https://viralpostideas.com/story/<slug>/")
 
 check("linkedin.com/feed/?shareActive=true&text=" in open("dist/app.js").read() and "sharing/share-offsite" not in open("dist/app.js").read(), "LinkedIn share opens the composer with the draft text prefilled")
+
+# persistent SEO archive: every archived story keeps its page + PNG, is crawlable via /archive/, and is in the sitemap
+import json as _j, os as _o, glob as _g
+_arch = _j.load(open("data/story-archive.json"))["stories"]
+_sm = open("dist/sitemap.xml").read()
+_miss = [a["slug"] for a in _arch if not _o.path.exists(f"dist/story/{a['slug']}/index.html") or not _o.path.exists(f"dist/og/story/{a['slug']}.png")]
+_nosm = [a["slug"] for a in _arch if f"https://viralpostideas.com/story/{a['slug']}/</loc><lastmod>" not in _sm]
+_daily = set()
+for _p in _g.glob("dist/archive/*/index.html"):
+    _daily |= set(re.findall(r'href="/story/([^/"]+)/"', open(_p).read()))
+_nolink = [a["slug"] for a in _arch if a["slug"] not in _daily]
+_days = sorted({a.get("seen") for a in _arch if a.get("seen")})
+_archidx = open("dist/archive/index.html").read() if _o.path.exists("dist/archive/index.html") else ""
+_wf = open(".github/workflows/refresh.yml").read()
+check(len(_arch) > 0 and not _miss and not _nosm and not _nolink and len(_arch) <= 5000,
+      f"persistent archive keeps {len(_arch)} story pages + PNG cards, all in sitemap with lastmod and linked from /archive/ daily pages"
+      + ("" if not (_miss or _nosm or _nolink) else f": missing {_miss[:3]} no-sitemap {_nosm[:3]} unlinked {_nolink[:3]}"))
+check(bool(_archidx) and 'content="index, follow"' in _archidx and all(f'href="/archive/{d}/"' in _archidx for d in _days)
+      and all(_o.path.exists(f"dist/archive/{d}/index.html") and f"https://viralpostideas.com/archive/{d}/</loc><lastmod>" in _sm for d in _days)
+      and "https://viralpostideas.com/archive/</loc><lastmod>" in _sm and 'href="/archive/"' in open("dist/index.html").read(),
+      f"/archive/ + {len(_days)} daily archive pages exist, indexable, in sitemap, linked from the homepage footer")
+_arch_pages = [f"dist/story/{a['slug']}/index.html" for a in _arch if _o.path.exists(f"dist/story/{a['slug']}/index.html")]
+_badld = [p for p in _arch_pages if '"Article"' not in open(p).read() or '"BreadcrumbList"' not in open(p).read()
+          or 'content="index, follow"' not in open(p).read() or 'href="/archive/"' not in open(p).read()]
+check(not _badld, f"every story page is index,follow with Article + BreadcrumbList JSON-LD and an archive link ({len(_badld)} bad)")
+check("git push origin HEAD:main" in _wf and "git add data/story-archive.json" in _wf and '"data/story-archive.json"]' in _wf,
+      "refresh.yml commits data/story-archive.json back to main without re-triggering itself")
 
 sys.exit(0 if ok else 1)

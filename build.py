@@ -33,6 +33,26 @@ def slugify(title, maxlen=70):
 
 ARCHIVE_DAYS = 30   # keep story pages (and old ?id= redirects) alive this long after a story leaves the feeds
 ARCHIVE_MAX = 900
+# Persistent SEO archive: every story that ever got a /story/<slug>/ page stays published permanently.
+# Cloudflare Pages allows 20,000 files; each story costs 2 (page + PNG card), so the cap is kept well below that.
+PERSIST_MAX = 5000
+PERSIST_FILE = "data/story-archive.json"   # committed back to main by refresh.yml after every build
+
+
+def load_persistent():
+    """{slug: story} from the committed archive, merged with the archive published by the previous build."""
+    out = {}
+    try:
+        d = json.load(open(PERSIST_FILE))
+        for st in d.get("stories", []):
+            if st.get("slug"):
+                out[st["slug"]] = st
+    except Exception:
+        pass
+    for a in prev_archive().values():
+        if a.get("slug") and a["slug"] not in out:
+            out[a["slug"]] = a
+    return out
 
 
 def prev_archive():
@@ -527,6 +547,73 @@ def og_card(path, st):
     img.convert("P", palette=Image.ADAPTIVE, colors=128).save(path, "PNG", compress_level=3)
 
 
+def story_facts(st, ind):
+    """Short factual summary (headline, publisher, date, coverage) so every story page, archived ones included, has real context."""
+    pub = (st.get("source") or "").split(" · ")[0]
+    bits = [f'<b>{esc(st["title"])}</b> was published by {esc(pub)}' + (f' on {esc(st["date"])}' if st.get("date") else "") + "."]
+    if st.get("metric"):
+        bits.append(f'Viral Post Ideas tracked it with: {esc(st["metric"])}.')
+    cov = re.sub(r"^📰 ", "", st.get("stat") or "")
+    if cov.startswith("Covered by"):
+        bits.append(esc(cov.split(" · also")[0]) + ".")
+    bits.append(f'Listed under {esc(ind["label"])}; first seen on Viral Post Ideas on {esc(st.get("first_seen") or st.get("seen", ""))}.')
+    if st.get("url"):
+        bits.append(f'<a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">Read the original at {esc(pub)} ↗</a>')
+    rows = [("Headline", esc(st["title"])), ("Publisher", esc(pub)), ("Published", esc(st.get("date") or st.get("seen", ""))),
+            ("Category", esc(ind["label"])), ("Signal", esc(st.get("metric") or ""))]
+    return ('<div class="why"><b>About this story:</b> ' + " ".join(bits) + "<ul>" +
+            "".join(f"<li><b>{k}:</b> {v}</li>" for k, v in rows if v) + "</ul></div>")
+
+
+def write_archive_pages(stories, data, day, tpl, fill):
+    """/archive/ and /archive/YYYY-MM-DD/ index pages so every story page (live or archived) is reachable by crawlers."""
+    by_day = {}
+    for st in stories:
+        by_day.setdefault(st.get("seen") or day, []).append(st)
+    days = sorted(by_day, reverse=True)
+    ind_label = {i["key"]: (i["emoji"], i["label"]) for i in data["industries"]}
+
+    def li(st):
+        e, lab = ind_label.get(st.get("ind"), ("", ""))
+        return (f'<li><a class="t" href="/story/{st["slug"]}/">{esc(st["title"])}</a>'
+                f'<span class="m">{esc(st.get("source", ""))}{" · " + esc(e + " " + lab) if lab else ""}</span></li>')
+
+    def page(path, title, desc, h1, intro, body):
+        ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + "/"},
+            {"@type": "ListItem", "position": 2, "name": "Story archive", "item": SITE_URL + "/archive/"}]}
+        if path != "/archive/":
+            ld["itemListElement"].append({"@type": "ListItem", "position": 3, "name": path.strip("/").split("/")[-1], "item": SITE_URL + path})
+        scripts = '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+        write_page(fill, path.strip("/"), title, desc, h1, intro, body, "index, follow", scripts=scripts)
+
+    nav_days = " · ".join(f'<a href="/archive/{d}/">{d}</a>' for d in days)
+    body = ""
+    for d in days:
+        items = sorted(by_day[d], key=lambda x: -x.get("score", 0))
+        body += f'<section class="seo-sec"><h2><a href="/archive/{d}/">{d}</a> <small>({len(items)})</small></h2><ol>' + "".join(li(x) for x in items[:15]) + "</ol>" + (f'<p><a href="/archive/{d}/">All {len(items)} stories from {d} →</a></p>' if len(items) > 15 else "") + "</section>"
+    page("/archive/", "Story Archive: Past Viral & Trending Stories | Viral Post Ideas", "Browse every story that has trended on Viral Post Ideas, organized by day.",
+         "Story archive", f'Every story that has appeared on Viral Post Ideas, kept permanently. {len(stories)} stories across {len(days)} days. <a href="/">See today\'s trending stories →</a>',
+         f'<p class="arch-days">{nav_days}</p>' + body)
+    out = [SITE_URL + "/archive/"]
+    for i, d in enumerate(days):
+        items = sorted(by_day[d], key=lambda x: -x.get("score", 0))
+        links = []
+        if i + 1 < len(days):
+            links.append(f'<a href="/archive/{days[i + 1]}/">← {days[i + 1]}</a>')
+        links.append('<a href="/archive/">All days</a>')
+        if i > 0:
+            links.append(f'<a href="/archive/{days[i - 1]}/">{days[i - 1]} →</a>')
+        b2 = ('<section class="seo-sec"><ol>' + "".join(li(x) for x in items) +
+             '</ol></section><p>' + " · ".join(links) + "</p>")
+        page(f"/archive/{d}/", f"Stories from {d} | Viral Post Ideas Archive", f"Stories that were trending on Viral Post Ideas on {d}.",
+             f"Stories from {d}", f'{len(items)} stories. <a href="/">See today\'s trending stories →</a>',
+             f'<p class="muted"><a href="/">Home</a> › <a href="/archive/">Story archive</a> › {d}</p>' + b2)
+        out.append(f"{SITE_URL}/archive/{d}/")
+    print(f"archive pages: /archive/ + {len(days)} daily pages, {len(stories)} stories")
+    return out
+
+
 def share_row(text, label_prefix="Share on"):
     """Compact native share links for a ready-to-post hook (hub pages)."""
     q = urllib.parse.quote
@@ -716,7 +803,7 @@ def movers_page(data, allitems, fill, upd_txt):
 
 # ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
 HUBNAV = ('<a href="/biggest-movers/">📈 Biggest Movers</a>' +
-          "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS))
+          "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
 TOPNAV = '<a href="/">Open the studio</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
@@ -903,15 +990,18 @@ def render(data, archive=None):
     day = upd.strftime("%Y-%m-%d")
 
     # ---- story pages: /story/<slug>/ for every current story plus recently seen ones (the archive)
-    cutoff = (upd - dt.timedelta(days=ARCHIVE_DAYS)).strftime("%Y-%m-%d")
     live_ids = set(allitems)
+    persist = load_persistent()
     stories = {}
-    for a in archive.values():
-        if a.get("seen", "") >= cutoff:
+    for slug, a in persist.items():
+        if not S.dropped(a):
             stories[a["id"]] = dict(a)
+    for a in archive.values():
+        stories.setdefault(a["id"], dict(a))
     for it in allitems.values():
-        stories[it["id"]] = dict(it) | {"seen": day}
-    ranked = sorted(stories.values(), key=lambda x: (x["id"] in live_ids, x.get("seen", ""), x["score"]), reverse=True)[:ARCHIVE_MAX]
+        prev = stories.get(it["id"], {})
+        stories[it["id"]] = dict(it) | {"seen": day, "first_seen": prev.get("first_seen") or prev.get("seen") or day}
+    ranked = sorted(stories.values(), key=lambda x: (x["id"] in live_ids, x.get("seen", ""), x["score"]), reverse=True)[:PERSIST_MAX]  # oldest pruned only if the cap is ever reached
     keep, slug_seen = [], set()
     for st in ranked:  # one page per slug (a story that came back with a new title keeps its URL; newest wins)
         if st["slug"] not in slug_seen:
@@ -919,15 +1009,16 @@ def render(data, archive=None):
             keep.append(st)
     ind_by_key = {i["key"]: i for i in data["industries"]}
     story_urls, thin = [], []
+    story_meta = []
     og_jobs = []
     for st in keep:
         ind = ind_by_key.get(st.get("ind")) or data["industries"][0]
         url = f"{SITE_URL}/story/{st['slug']}/"
         title = st["title"]   # the story headline itself (share previews and browser tabs show the headline)
         desc = f"{why_text(st)} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
-        old = "" if st["id"] in live_ids else f'<p class="muted">This story was trending on {esc(st.get("seen", ""))}. <a href="/">See what is going viral right now.</a></p>'
+        old = "" if st["id"] in live_ids else f'<p class="muted arch-badge">🗄️ Archived from <a href="/archive/{esc(st.get("seen", ""))}/">{esc(st.get("seen", ""))}</a> · <a href="/">See today\'s trending stories</a> · <a href="/archive/">Story archive</a></p>'
         hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">TrendPulse Studio</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
-                f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}<p>Pick a draft style below and post about it.</p>{old}\n'
+                f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}{story_facts(st, ind)}<p>Pick a draft style below and post about it.</p>{old}\n'
                 f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">0</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
                 f'{"<span>" + esc(st["date"]) + "</span>" if st.get("date") else ""}</div>\n'
                 f'  {badges_html(st)}{("<p class=" + chr(34) + "sbx" + chr(34) + "><b>Viral Score math:</b> " + esc(breakdown(st)) + "</p>") if st.get("sb") else ""}'
@@ -936,23 +1027,41 @@ def render(data, archive=None):
         rel = [x for x in ind["items"] if x["id"] != st["id"]][:8]
         more = (f'<h2>More {esc(ind["label"])} stories trending now</h2><section class="seo-sec"><ol>' + "".join(item_li(x, ind["key"]) for x in rel) +
                 f'</ol></section><p><a href="/industry/{ind["key"]}/">All {esc(ind["label"])} trends →</a></p>') if rel else ""
+        top_now = [x for x in (data.get("home") or []) if x.get("slug") and x["id"] != st["id"]][:6]
+        more += ((f'<h2>Trending on Viral Post Ideas today</h2><section class="seo-sec"><ol>' + "".join(item_li(x, x.get("ind", "")) for x in top_now) + "</ol></section>") if top_now else "")
+        more += (f'<p><a href="/">Today\'s trending stories →</a> · <a href="/archive/">Story archive</a> · '
+                 f'<a href="/archive/{esc(st.get("seen", day))}/">Stories from {esc(st.get("seen", day))}</a></p>')
         slice_ = {"site": data["site"], "updated": data["updated"], "sources": data["sources"],
                   "industries": [{k: v for k, v in ind.items() if k != "items"} | {"items": [x for x in ind["items"] if x["id"] != st["id"]][:11] + [{k: st[k] for k in st if k not in ("seen",)}]}]}
         pg = tpl
         for a, b in {"{{TITLE}}": esc(title), "{{DESC}}": esc(desc), "{{CANON}}": url, "{{OGTITLE}}": esc(st["title"]),
                      "{{OGDESC}}": esc(og_desc(st)), "{{OGTYPE}}": "article",
                      "{{STORY_JSON}}": '<script id="story-id" type="application/json">' + ds(st["id"]) + "</script>",
-                     "{{ROBOTS}}": "index, follow" if enriched(st) else "noindex, follow",
+                     "{{ROBOTS}}": "index, follow",
                      "{{EXTRA_META}}": f'<meta property="article:modified_time" content="{esc(data["updated"] if st["id"] in live_ids else st.get("seen", day))}">' + og_image_tags(f"/og/story/{st['slug']}.png", st["title"])}.items():
             pg = pg.replace(a, b)
+        ld = {"@context": "https://schema.org", "@graph": [
+            {"@type": "Article", "headline": st["title"][:110], "description": og_desc(st), "url": url,
+             "mainEntityOfPage": url, "image": f"{SITE_URL}/og/story/{st['slug']}.png",
+             "datePublished": st.get("first_seen") or st.get("seen", day), "dateModified": st.get("seen", day),
+             "author": {"@type": "Organization", "name": "Viral Post Ideas", "url": SITE_URL + "/"},
+             "publisher": {"@type": "Organization", "name": "Viral Post Ideas", "url": SITE_URL + "/"},
+             "isBasedOn": st.get("url") or None, "articleSection": ind["label"]},
+            {"@type": "BreadcrumbList", "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + "/"},
+                {"@type": "ListItem", "position": 2, "name": "Story archive", "item": SITE_URL + "/archive/"},
+                {"@type": "ListItem", "position": 3, "name": st.get("seen", day), "item": f"{SITE_URL}/archive/{st.get('seen', day)}/"},
+                {"@type": "ListItem", "position": 4, "name": st["title"], "item": url}]}]}
+        ld["@graph"][0] = {k: v for k, v in ld["@graph"][0].items() if v}
+        pg = pg.replace("</head>", '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
         pg = pg.replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
         og_jobs.append((f"dist/og/story/{st['slug']}.png", st))
         os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
         open(f"dist/story/{st['slug']}/index.html", "w").write(pg)
-        if enriched(st):
-            story_urls.append((url, st.get("seen", day)))
-        else:
+        story_urls.append((url, st.get("seen", day)))
+        if not enriched(st):
             thin.append(url)
+        story_meta.append(st)
     t0 = time.time()
     with cf.ThreadPoolExecutor(max_workers=8) as ex:
         list(ex.map(lambda j: og_card(*j), og_jobs))
@@ -962,6 +1071,15 @@ def render(data, archive=None):
     json.dump({"updated": data["updated"], "stories": [st for st in ranked if st["slug"] in slug_seen]}, open("dist/data/archive.json", "w"), separators=(",", ":"))
     shutil.copy("worker/_worker.js", "dist/_worker.js")
     open("dist/_routes.json", "w").write('{"version":1,"include":["/"],"exclude":[]}\n')
+    persist_out = {}
+    for st in story_meta:
+        persist_out[st["slug"]] = st
+    os.makedirs("data", exist_ok=True)
+    blob = json.dumps({"updated": data["updated"], "stories": sorted(persist_out.values(), key=lambda x: (x.get("seen", ""), x.get("slug", "")), reverse=True)}, ensure_ascii=False, separators=(",", ":"))
+    open(PERSIST_FILE, "w").write(blob)
+    open("dist/data/story-archive.json", "w").write(blob)
+    archive_urls = write_archive_pages(story_meta, data, day, tpl, fill)
+    urls += archive_urls
     open("dist/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
                                         "".join(f"<url><loc>{u}</loc><lastmod>{day}</lastmod></url>" for u in urls) +
                                         "".join(f"<url><loc>{u}</loc><lastmod>{d}</lastmod></url>" for u, d in story_urls) + "</urlset>\n")

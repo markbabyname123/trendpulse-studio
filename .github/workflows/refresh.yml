@@ -9,7 +9,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths-ignore: ["README.md"]
+    paths-ignore: ["README.md", "data/story-archive.json"]   # archive commits made by this workflow don't re-trigger it
 permissions:
   contents: write
   actions: write
@@ -59,6 +59,20 @@ jobs:
           # carry the 4-hourly rank history + Wikipedia/Wikidata lookup cache forward to the next scheduled build
           gh release upload current dist/data/rank_history.json dist/data/enrich_cache.json --clobber
           date -u +%FT%TZ > built-at.txt && gh release upload current built-at.txt --clobber
+      - name: Persist the story archive to main (keeps every past /story/ page live for SEO)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          test -s data/story-archive.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/story-archive.json
+          if git diff --cached --quiet; then echo "archive unchanged"; exit 0; fi
+          git commit -m "Update persistent story archive [skip ci]"
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && break
+            sleep 5
+          done
+          git fetch origin main && git diff --quiet origin/main HEAD -- data/story-archive.json && echo "archive committed"
       - name: Keepalive (stop GitHub disabling this schedule after 60 idle days)
         if: always()
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable" || true
