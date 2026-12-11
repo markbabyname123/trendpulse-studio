@@ -85,5 +85,14 @@ check(len(ET.parse("dist/feed.xml").getroot().findall("channel/item")) >= 10, "f
 ET.parse("dist/sitemap.xml")
 check(True, "sitemap.xml parses")
 check('id="alertForm"' in home and 'id="alertForm"' in mv and "/alerts.js" in home, "alerts box on / and /biggest-movers/")
-check(not any("olymarket" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.*", recursive=True) if f.endswith((".html", ".json", ".xml", ".js"))), "no Polymarket anywhere in the build")
+# No Polymarket source/code/API: scan the source files, and in the build only flag Polymarket used as a source label or API host
+# (a publisher headline that mentions Polymarket, e.g. an Ars Technica story, is ordinary news content).
+src_hit = [f for f in glob.glob("*.py") + glob.glob("site/**/*.*", recursive=True) if "olymarket" in open(f, errors="ignore").read().lower()]
+built_hit = []
+for f in glob.glob("dist/**/*.*", recursive=True):
+    if f.endswith((".html", ".json", ".xml", ".js")):
+        t = open(f, errors="ignore").read().lower()
+        if re.search(r'polymarket\.com|"source":\s*"polymarket|"kind":\s*"odds"', t):
+            built_hit.append(f)
+check(not src_hit and not built_hit, "no Polymarket source, code or API" + (f" (found in {src_hit + built_hit})" if src_hit or built_hit else ""))
 sys.exit(0 if ok else 1)
