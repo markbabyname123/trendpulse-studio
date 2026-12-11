@@ -763,6 +763,35 @@ def context_html(st):
 BRK_BADGE = '<span class="bdg brk" title="Reported by a major news service in the last few hours">🚨 Breaking</span>'
 
 
+def brk_block(data, upd, limit, fill_note=""):
+    """Prominent LIVE Breaking News section (server-rendered from the build, then hydrated from /api/breaking-news every 5 minutes)."""
+    brk = [h for h in data.get("breaking", []) if h.get("slug")]
+    brk = sorted(brk, key=lambda h: (h.get("brk_age_h") or 0, -h["score"]))
+    if limit:
+        brk = brk[:limit]
+    q = urllib.parse.quote
+    lis = ""
+    for h in brk:
+        pub_ts = (upd - dt.timedelta(hours=h.get("brk_age_h") or 0)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        src = (h.get("source") or "").split(" · ")[0]
+        link = f"{SITE_URL}/story/{h['slug']}/"
+        post = f"🚨 {h['title']}\n\nReported by {src}.\n\n{link}"
+        lis += (f'<li class="brk-item"><div class="brk-main"><a class="brk-t" href="/story/{h["slug"]}/">{esc(h["title"])}</a>'
+                f'<span class="brk-m"><b>{esc(src)}</b> · <time data-ts="{pub_ts}">{esc(upd.strftime("%b %d %H:%M UTC"))}</time></span></div>'
+                f'<div class="brk-act"><button type="button" class="brk-copy" data-copy="{esc(post)}">Copy post</button>'
+                f'<a class="brk-x" href="https://x.com/intent/post?text={q(post)}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>')
+    if not lis:
+        lis = '<li class="brk-item"><div class="brk-main"><span class="brk-m">Loading the latest breaking news…</span></div></li>'
+    ts = upd.strftime("%Y-%m-%dT%H:%M:%SZ")
+    cta = '<a class="brk-cta" href="/breaking-news/">View All Breaking News →</a>' if limit else '<a class="brk-cta" href="/">← Back to the studio</a>'
+    return (f'<section class="brk-live{" brk-full" if not limit else ""} wrap" id="brkLive" data-limit="{limit}" data-ts="{ts}" aria-label="Live breaking news">'
+            f'<div class="brk-head"><span class="live-pill"><i class="live-dot"></i>LIVE</span><span class="live-sub">Updates every 5 min</span>'
+            f'<h2>🚨 Breaking News</h2><span class="brk-upd" id="brkUpd">Updated {esc(upd.strftime("%b %d, %H:%M UTC"))}</span>'
+            f'<button type="button" class="brk-refresh" id="brkRefresh">↻ Refresh</button></div>'
+            f'<ol class="brk-list" id="brkList">{lis}</ol>'
+            f'<div class="brk-foot">{cta}<span class="brk-src muted" id="brkSrc">National news services: BBC, ABC, CBS, NBC, Fox, NPR, Guardian, NYT, WaPo, Al Jazeera, Sky, PBS, WSJ</span></div></section>')
+
+
 def item_li(it, key):
     mvt = (it.get("mv") or {}).get("txt")
     return (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/story/{it["slug"]}/">{esc(it["title"])}</a>'
@@ -794,10 +823,10 @@ def movers_page(data, allitems, fill, upd_txt):
         sec.append(("📰 Breaking news movers", "Mainstream stories from major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, ESPN, Variety, The Hollywood Reporter and more). Stories covered by several publishers, or also trending on Google, Wikipedia or social, come first.",
                     "".join(li(i, i.get("stat") or i["metric"]) for i in news_movers)))
     if climb:
-        sec.append(("🚀 Biggest rank climbers", "Stories that gained the most spots on our global Viral Score board (snapshots every 4 hours).",
+        sec.append(("🚀 Biggest rank climbers", "Stories that gained the most spots on our global Viral Score board (snapshots every 2 hours).",
                     "".join(li(i, i["mv"].get("long") or i["mv"]["txt"]) for i in climb)))
     if new:
-        sec.append(("✨ New breakouts", "Stories that just entered the board since the last 4-hour snapshot.",
+        sec.append(("✨ New breakouts", "Stories that just entered the board since the last 2-hour snapshot.",
                     "".join(li(i, f'New at #{i["rk"]}' if i.get("rk") else "New") for i in new)))
     if surge:
         sec.append(("📈 Biggest attention surges", "Week-over-week change in daily Wikipedia pageviews for the subject (last 7 days vs the 7 before).",
@@ -809,8 +838,8 @@ def movers_page(data, allitems, fill, upd_txt):
     hist = MEM.get("hist")
     nsn = len(hist.snaps) if hist else 1
     first = hist.snaps[0]["t"][:10] if hist and hist.snaps else ""
-    note = (f"Built from {nsn} rank snapshot{'s' if nsn != 1 else ''} taken every 4 hours since {first}; the history grows with every refresh (rolling 30 days)."
-            if nsn > 1 else "Rank history starts today; climbers appear as 4-hour snapshots accumulate.")
+    note = (f"Built from {nsn} rank snapshot{'s' if nsn != 1 else ''} taken every 2 hours since {first}; the history grows with every refresh (rolling 30 days)."
+            if nsn > 1 else "Rank history starts today; climbers appear as 2-hour snapshots accumulate.")
     p = (fill(open("site/_movers.html").read()).replace("{{BODY}}", body).replace("{{NOTE}}", esc(note)).replace("<!--ALERTS-->", ALERTS_HTML))
     os.makedirs("dist/biggest-movers", exist_ok=True)
     open("dist/biggest-movers/index.html", "w").write(p)
@@ -818,9 +847,9 @@ def movers_page(data, allitems, fill, upd_txt):
 
 
 # ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
-HUBNAV = ('<a href="/breaking-news/">🚨 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a>' +
+HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
-TOPNAV = '<a href="/">Open the studio</a><a href="/breaking-news/">🚨 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
+TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
@@ -892,7 +921,7 @@ def phase2_pages(data, allitems, fill, upd):
             mix = ", ".join(f"{k} ({v})" for k, v in sorted(srcs.items(), key=lambda kv: -kv[1])[:4])
             inds = sorted({it.get("ind") for it in hits if it.get("ind") in ind_lab})
             top = hits[0] if hits else None
-            intro_t = esc(intro) + (f" Right now: <b>{n}</b> live stories from {esc(mix)}." if n else " Nothing qualifies this refresh; check back after the next 4-hour update.")
+            intro_t = esc(intro) + (f" Right now: <b>{n}</b> live stories from {esc(mix)}." if n else " Nothing qualifies this refresh; check back after the next update.")
             if top:
                 intro_t += f' Leading the list: <a href="/story/{top["slug"]}/">{esc(top["title"])}</a> (Viral Score {top["score"]}).'
             body = ""
@@ -904,7 +933,7 @@ def phase2_pages(data, allitems, fill, upd):
                 body += '<h2>Related industries</h2><div class="ind-nav">' + "".join(f'<a href="/industry/{k}/">{esc(ind_lab[k])}</a>' for k in inds) + "</div>"
             foot = ""
             title = f"{label.split(' ', 1)[1]}: {sub} | TrendPulse Studio"
-            desc = f"{intro} Refreshed every 4 hours with Viral Scores, rank movement and ready-to-post drafts."[:300]
+            desc = f"{intro} Refreshed every 2 hours with Viral Scores, rank movement and ready-to-post drafts."[:300]
         idx = n >= P.HUB_MIN
         counts[key] = n
         write_page(fill, key, title, desc, label, intro_t, body, "index, follow" if idx else "noindex, follow", foot, scripts if key == "on-this-day" else "")
@@ -914,20 +943,20 @@ def phase2_pages(data, allitems, fill, upd):
     brk = sorted([h for h in data.get("breaking", []) if h.get("slug")], key=lambda h: (h.get("brk_age_h") or 0, -h["score"]))
     bn = len(brk)
     bsrc = sorted({(h.get("source") or "").split(" · ")[0] for h in brk})
-    body = (f'<section class="mv-sec"><h2>Latest breaking news</h2><ol class="trend-list static">' + "".join(hub_li(h) for h in brk) + "</ol></section>") if brk else ""
+    body = brk_block(data, upd, 0) + ((f'<section class="mv-sec brk-archive"><h2>Stories from the latest site build</h2><ol class="trend-list static">' + "".join(hub_li(h) for h in brk) + "</ol></section>") if brk else "")
     intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, Fox, NPR, The Guardian, The New York Times, The Washington Post, Al Jazeera, Sky News, PBS NewsHour and The Wall Street Journal), "
                "newest first. A story wears the 🚨 Breaking badge while its latest report is under 8 hours old." +
                (f" Right now: <b>{bn}</b> live stories from {esc(', '.join(bsrc[:6]))}." if bn else " Nothing qualifies this refresh; check back after the next update."))
     write_page(fill, "breaking-news", "Breaking News Today: Latest Headlines from Major News Services | TrendPulse Studio",
-               "Breaking news from BBC, ABC, CBS, NBC, Fox, NPR, The Guardian and more, with ready-to-post drafts. Refreshed every 4 hours.", "🚨 Breaking News", intro_b, body,
-               "index, follow" if bn >= P.HUB_MIN else "noindex, follow", "")
+               "Breaking news from BBC, ABC, CBS, NBC, Fox, NPR, The Guardian and more, with ready-to-post drafts. LIVE: updates every 5 minutes.", "🚨 Breaking News", intro_b, body,
+               "index, follow" if bn >= P.HUB_MIN else "noindex, follow", "", f'<script src="/breaking-live.js?v={upd.strftime("%Y%m%d%H%M")}"></script>')
     counts["breaking-news"] = bn
     if bn >= P.HUB_MIN:
         out.append(f"{SITE_URL}/breaking-news/")
     # ---- RSS: all stories, daily digest, per topic x minimum score
     live = sorted(items, key=lambda x: -x["score"])
     open("dist/feed.xml", "w").write(P.rss("TrendPulse Studio: most viral stories right now", f"{SITE_URL}/feed.xml",
-                                           "The most viral stories across 22 industries, refreshed every 4 hours.", live[:30], SITE_URL, why_text, upd))
+                                           "The most viral stories across 22 industries, refreshed every 2 hours.", live[:30], SITE_URL, why_text, upd))
     os.makedirs("dist/feeds", exist_ok=True)
     daily = P.rss("TrendPulse Studio: daily viral digest", f"{SITE_URL}/feeds/daily.xml", "Today's 10 most viral stories, one batch per day.", live[:10], SITE_URL, why_text, upd)
     day = upd.strftime("%Y-%m-%d")
@@ -980,7 +1009,7 @@ def render(data, archive=None):
         t = t.replace("{{OGIMAGE}}", og_image_tags("/og-default.png", "Viral Post Ideas"))
         for a, b in rep.items():
             t = t.replace(a, b)
-        for a in ("/styles.css", "/templates.js", "/app.js", "/alerts.js"):
+        for a in ("/styles.css", "/templates.js", "/app.js", "/alerts.js", "/breaking-live.js"):
             t = t.replace(f'"{a}"', f'"{a}?v={BUILD_ID}"')
         return t
     tpl = fill(open("site/index.html").read())
@@ -1000,7 +1029,7 @@ def render(data, archive=None):
     page = tpl
     for a, b in home.items():
         page = page.replace(a, b)
-    page = page.replace("<!--ALERTS-->", page_alerts).replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
+    page = page.replace("<!--ALERTS-->", page_alerts).replace("{{BREAKING}}", brk_block(data, upd, 6)).replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
     h0 = (data.get("home") or top)[0]
     open("dist/index.html", "w").write(page)
     sub = open("site/_industry.html").read()
@@ -1084,7 +1113,7 @@ def render(data, archive=None):
                 {"@type": "ListItem", "position": 4, "name": st["title"], "item": url}]}]}
         ld["@graph"][0] = {k: v for k, v in ld["@graph"][0].items() if v}
         pg = pg.replace("</head>", '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
-        pg = pg.replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
+        pg = pg.replace("{{BREAKING}}", "").replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
         og_jobs.append((f"dist/og/story/{st['slug']}.png", st))
         os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
         open(f"dist/story/{st['slug']}/index.html", "w").write(pg)
@@ -1100,7 +1129,7 @@ def render(data, archive=None):
     json.dump(idmap, open("dist/data/idmap.json", "w"), separators=(",", ":"))
     json.dump({"updated": data["updated"], "stories": [st for st in ranked if st["slug"] in slug_seen]}, open("dist/data/archive.json", "w"), separators=(",", ":"))
     shutil.copy("worker/_worker.js", "dist/_worker.js")
-    open("dist/_routes.json", "w").write('{"version":1,"include":["/"],"exclude":[]}\n')
+    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*"],"exclude":[]}\n')
     persist_out = {}
     for st in story_meta:
         persist_out[st["slug"]] = st

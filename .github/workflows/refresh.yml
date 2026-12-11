@@ -1,11 +1,11 @@
-# Rebuilds TrendPulse Studio (22 industries, 20+ free keyless viral sources) and publishes the built site as the release
+# Rebuilds TrendPulse Studio (22 industries, 20+ free keyless viral sources); Breaking News is live via /api/breaking-news in worker/_worker.js (5-minute edge cache) and publishes the built site as the release
 # asset "current/site.zip". The deploy to Cloudflare Pages runs from markbabyname123/civic-sites
 # (trendpulse-deploy.yml), which holds the Cloudflare token, so this repo needs no secrets.
 # If too many sources are down, the build fails and the live site keeps its last published data.
 name: Refresh data and publish
 on:
   schedule:
-    - cron: "10 */4 * * *"   # every 4 hours at :10 UTC
+    - cron: "10 */2 * * *"   # every 2 hours at :10 UTC (12 builds/day, ~360/month, under the Cloudflare Pages Free 500 builds/month)
   workflow_dispatch: {}
   push:
     branches: [main]

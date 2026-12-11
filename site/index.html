@@ -23,9 +23,11 @@
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a>
-    <nav><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
+    <nav><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
   </div>
 </header>
+
+{{BREAKING}}
 
 {{HERO}}
 
@@ -69,12 +71,13 @@
 <footer class="foot">
   <div class="wrap">
     <div class="ind-nav foot-hubs">{{HUBNAV}}<a href="/feed.xml">RSS feed</a></div>
-    <p><b>TrendPulse Studio</b> rebuilds itself every 4 hours from free public data: major publishers' public RSS feeds (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, Wired, Variety and more), Google Trends, Wikipedia pageviews, Bluesky, Mastodon, NOAA, USGS, CPSC, FDA, FAA, NASA-related space feeds, Apple Music, Podcasts and App Store charts, Wikidata, and U.S. government data. <a href="/sources/">See every source.</a></p>
+    <p><b>TrendPulse Studio</b> rebuilds itself every 2 hours (and its Breaking News feed refreshes live every 5 minutes) from free public data: major publishers' public RSS feeds (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, Wired, Variety and more), Google Trends, Wikipedia pageviews, Bluesky, Mastodon, NOAA, USGS, CPSC, FDA, FAA, NASA-related space feeds, Apple Music, Podcasts and App Store charts, Wikidata, and U.S. government data. <a href="/sources/">See every source.</a></p>
     <p class="muted">Viral Score (0 to 100) is a Weighted Acceleration Score computed by plain, deterministic code: 30% engagement and rank velocity, 25% cross-source confirmation, 20% search and attention growth, 15% story freshness and 10% unusual or outlier data. No AI service is used. Not affiliated with X Corp., Google, or any source listed.</p>
   </div>
 </footer>
 <script id="trend-data" type="application/json">{{DATA}}</script>
 {{STORY_JSON}}
+<script src="/breaking-live.js" defer></script>
 <script src="/templates.js"></script>
 <script src="/app.js"></script>
 <script src="/alerts.js"></script>

@@ -40,7 +40,7 @@ Stories are classified into industries with keyword rules (industries.py) plus W
 
 ## How it updates
 
-`.github/workflows/refresh.yml` runs every 4 hours: `build.py` pulls every source in parallel, classifies and scores
+`.github/workflows/refresh.yml` runs every 2 hours: `build.py` pulls every source in parallel, classifies and scores
 stories, renders the static site into `dist/`, and publishes it as the release asset `current/site.zip`.
 `markbabyname123/civic-sites` > `.github/workflows/trendpulse-deploy.yml` (which holds the Cloudflare token) deploys that
 snapshot to the Cloudflare Pages project `trendpulse-studio` about 35 minutes after each refresh. No secrets live in this
