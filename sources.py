@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 UA = "TrendPulseStudio/2.0 (+https://viralpostideas.com; daniel@drvstaffing.com)"
 NOW = dt.datetime.now(dt.timezone.utc)
+MEM_NONEWS = []  # Google Trends topics that had no attached news item
 GH_TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
 
 
@@ -129,32 +130,6 @@ def _headline(title, publisher=""):
     return clean(t, 160)
 
 
-def google_news_context(term, n=2, hours=48):
-    """Free fallback for Trends topics with no news item: the newest real headlines Google News has for the topic in the last 48h.
-    Only headlines that actually mention the topic are kept, so we never attach an unrelated story."""
-    q = urllib.parse.quote(f'"{term}" when:2d')
-    try:
-        root = ET.fromstring(get(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en", tries=2, timeout=20))
-    except Exception:
-        return []
-    toks, out, seen = _tokens(term), [], set()
-    for it in root.iter("item"):
-        pub = clean(it.findtext("source") or "")
-        h = _headline(it.findtext("title") or "", pub)
-        try:
-            age = (NOW - dt.datetime.strptime(it.findtext("pubDate", ""), "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
-        except Exception:
-            continue
-        low = " ".join(re.findall(r"[a-z0-9]+", h.lower()))
-        if not h or not pub or age > hours or age < -1 or h.lower() in seen or not all(re.search(r"\b" + re.escape(w), low) for w in toks):
-            continue
-        seen.add(h.lower())
-        out.append({"h": h, "s": pub, "u": clean(it.findtext("link") or ""), "fb": 1})
-        if len(out) >= n:
-            break
-    return out
-
-
 def google_trends():
     ns = {"ht": "https://trends.google.com/trending/rss"}
     seen, out, nonews = {}, [], []
@@ -189,16 +164,9 @@ def google_trends():
                        weak=" ".join(x["h"] for x in news))
             (out if news else nonews).append(row)
         time.sleep(1)
-    for row in nonews[:40]:  # fallback: Google News headlines from the last 48h
-        row["news"] = google_news_context(row["term"])
-        row["weak"] = " ".join(x["h"] for x in row["news"])
-        if row["news"]:
-            out.append(row)
-        time.sleep(0.5)
-    print(f"Google Trends: {len(out)} topics with news context ({len(nonews)} needed the Google News fallback), "
+    MEM_NONEWS[:] = nonews  # topics without attached coverage: matched against the publisher feeds after all sources finish
+    print(f"Google Trends: {len(out)} topics with news context ({len(nonews)} had no attached news item), "
           f"{sum(1 for r in nonews if not r['news'])} skipped: no real headline found")
-    if not out:
-        raise RuntimeError("Google Trends returned no items with news context")
     res, used = [], set()
     for r in sorted(out, key=lambda r: -r["score"]):
         term, news = r["term"], r["news"]
@@ -304,7 +272,7 @@ def wiki_spikes():
         out[-1]["stat"] = f"Wikipedia views {jump} overnight ({fmt(v)} in one day)"
         out[-1]["wt"] = title
         out[-1]["ratio"] = round(ratio, 2)
-    return add_wiki_news(out)
+    return out  # news context is attached later from the major-publisher feeds (attach_publisher_news)
 
 
 # --------------------------------------------------------------- Wikipedia spikes: recent news context ("why is this page spiking?")
@@ -317,59 +285,6 @@ def _wiki_news_tokens(term):
     return [w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in _STOP]
 
 
-def wiki_news_context(term, days=4, n=2):
-    """Up to n real Google News headlines from the last `days` days that name this Wikipedia subject (all of its words, in order-free form).
-    Returns [] when nothing genuinely matches, so the story keeps its factual pageview note instead of a guessed reason."""
-    q_term = _DASH.sub("-", re.sub(r"\([^)]*\)", " ", term))
-    q_term = re.sub(r"\s+", " ", q_term).strip()
-    q = urllib.parse.quote(f'"{q_term}" when:{days}d')
-    try:
-        root = ET.fromstring(get(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en", tries=2, timeout=12))
-    except Exception:
-        return []
-    toks, out, seen = _wiki_news_tokens(term), [], set()
-    if not toks:
-        return []
-    for it in root.iter("item"):
-        raw_pub = clean(it.findtext("source") or "")
-        pub = clean(raw_pub.lstrip("-– "))
-        h = _headline(it.findtext("title") or "", raw_pub)
-        h = re.sub(r"\s+[-–]\s*$", "", h)
-        try:
-            age = (NOW - dt.datetime.strptime(it.findtext("pubDate", ""), "%a, %d %b %Y %H:%M:%S %Z").replace(tzinfo=dt.timezone.utc)).total_seconds() / 3600
-        except Exception:
-            continue
-        low = " ".join(re.findall(r"[a-z0-9]+", _DASH.sub("-", h).lower()))
-        if not h or not pub or age > days * 24 or age < -1 or h.lower() in seen or _JUNK_NEWS.search(h):
-            continue
-        if not all(re.search(r"\b" + re.escape(w), low) for w in toks):
-            continue
-        seen.add(h.lower())
-        out.append({"h": h, "s": pub, "u": clean(it.findtext("link") or ""), "fb": 1})
-        if len(out) >= n:
-            break
-    return out
-
-
-def add_wiki_news(rows):
-    """Attach recent-news context to Wikipedia spike candidates, a few lookups at a time (polite, ~5s total for 35 pages)."""
-    import concurrent.futures as cf
-    with cf.ThreadPoolExecutor(max_workers=5) as ex:
-        res = list(ex.map(lambda c: wiki_news_context(c["topic"]), rows))
-    got = 0
-    for c, news in zip(rows, res):
-        if not news:
-            continue
-        got += 1
-        c["news"] = news
-        c["pv"] = c["note"]
-        c["title"] = clean(f'{c["topic"]}: Wikipedia traffic {c["metric"].split(" · ")[-1]} overnight. Latest news: {news[0]["h"]}', 190)
-        c["note"] = clean(f'{news[0]["h"]} ({news[0]["s"]}). {c["note"]}', 300)
-    print(f"Wikipedia: {got} of {len(rows)} spike stories have recent news context")
-    return rows
-
-
-# --------------------------------------------------------------- 4. Hacker News front page (Y Combinator, public API)
 def hacker_news():
     ids = getjson("https://hacker-news.firebaseio.com/v0/topstories.json")[:60]
     out = []
@@ -941,7 +856,192 @@ def sec_major_8k():
     return sorted(out, key=lambda c: -c["score"])[:8]
 
 
+
+# --------------------------------------------------------------- Major-publisher headlines (direct public RSS feeds, no Google News RSS)
+# Only the factual headline, publisher name, publication time and the publisher's own article link are kept.
+PUB_FEEDS = [
+    ("NPR", "https://feeds.npr.org/1001/rss.xml", "top", None),
+    ("BBC News", "https://feeds.bbci.co.uk/news/rss.xml", "top", None),
+    ("CBS News", "https://www.cbsnews.com/latest/rss/main", "top", None),
+    ("CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", "business", "business-startups"),
+    ("NPR", "https://feeds.npr.org/1006/rss.xml", "business", "personal-finance-economy"),
+    ("TechCrunch", "https://techcrunch.com/feed/", "tech", "ai-tech"),
+    ("The Verge", "https://www.theverge.com/rss/index.xml", "tech", "ai-tech"),
+    ("Ars Technica", "https://feeds.arstechnica.com/arstechnica/index", "tech", "ai-tech"),
+    ("Variety", "https://variety.com/feed/", "ent", "entertainment-pop-culture"),
+    ("The Hollywood Reporter", "https://www.hollywoodreporter.com/feed/", "ent", "entertainment-pop-culture"),
+    ("ESPN", "https://www.espn.com/espn/rss/news", "sports", "sports-athletics"),
+    ("BBC Sport", "https://feeds.bbci.co.uk/sport/rss.xml", "sports", "sports-athletics"),
+    ("CBS Sports", "https://www.cbssports.com/rss/headlines/", "sports", "sports-athletics"),
+]
+PUB_NAMES = sorted({f[0] for f in PUB_FEEDS} | {"BBC"}, key=len, reverse=True)
+PUB_STATUS = []   # per-feed result of the last fetch (for the build log / report)
+PUB_ROWS = []     # every kept publisher headline (for matching Trends / Wikipedia topics)
+_ATOM = "{http://www.w3.org/2005/Atom}"
+PUB_JUNK = re.compile(r"\b(odds|predictions?|picks|how to watch|where to stream|power rankings|best bets|betting|fantasy|projected lineups?|"
+                      r"starting lineups?|horoscope|crossword|wordle|quiz|recipe|sponsored|promo code|deals?)\b", re.I)
+_PUB_STOP = set("that this with from after over into about their they have what will your says said just more than been were was are for the and but not "
+                "who how why its new live updates update amid say could would should year years day days week first out off his her our you all one two has had "
+                "can may might here where when there these those some any also still back being".split())
+_PUB_GENERIC = set("house senate trump biden president white america american world news video watch live report reports court police state states city people "
+                   "man woman men women government officials official million billion".split())
+
+
+def _pub_brand(pub):
+    return "BBC" if pub.startswith("BBC") else "NPR" if pub.startswith("NPR") else pub
+
+
+def _pub_when(d):
+    import email.utils
+    d = (d or "").strip()
+    if not d:
+        return None
+    try:
+        w = email.utils.parsedate_to_datetime(d)
+    except Exception:
+        try:
+            w = dt.datetime.fromisoformat(d.replace("Z", "+00:00"))
+        except Exception:
+            return None
+    return w.replace(tzinfo=None) if w.tzinfo is None else w.astimezone(dt.timezone.utc).replace(tzinfo=None)
+
+
+def _pub_words(t):
+    return {w for w in norm_t(t).split() if len(w) > 2 and w not in _PUB_STOP}
+
+
+def _pub_caps(t):
+    out = set()
+    for w in re.findall(r"[A-Z][\w'’.-]+", t or ""):
+        n = norm_t(w.replace("’s", "").replace("'s", "")).strip(" .")
+        if len(n) >= 3 and n not in _PUB_STOP and n not in _PUB_GENERIC:
+            out.add(n)
+    return out
+
+
+def _fetch_pub(feed):
+    pub, url, sec, hint = feed
+    try:
+        root = ET.fromstring(get(url, tries=2, timeout=20, headers={"User-Agent": "Mozilla/5.0 (compatible; TrendPulseStudio/2.0; +https://viralpostideas.com)"}))
+    except Exception as e:
+        return feed, None, repr(e)[:100]
+    rows = []
+    for it in (root.findall(".//item") or root.findall(".//" + _ATOM + "entry"))[:30]:
+        t = clean(html.unescape(it.findtext("title") or it.findtext(_ATOM + "title") or ""), 170)
+        link = (it.findtext("link") or "").strip()
+        if not link:
+            for l in it.findall(_ATOM + "link"):
+                if l.get("rel", "alternate") == "alternate" and l.get("href"):
+                    link = l.get("href").strip()
+                    break
+        link = re.sub(r"\?at_medium=RSS&at_campaign=rss$", "", link)
+        if not t or not link.startswith("http") or "news.google.com" in link:
+            continue
+        when = _pub_when(it.findtext("pubDate") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))
+        rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when})
+    return feed, rows, ""
+
+
+def publisher_headlines():
+    """Headlines from major publishers' own public RSS feeds, clustered by story. A story covered by 2+ publishers scores higher."""
+    import concurrent.futures as cf
+    PUB_STATUS.clear(); PUB_ROWS.clear()
+    allrows = []
+    with cf.ThreadPoolExecutor(max_workers=6) as ex:
+        for feed, rows, err in ex.map(_fetch_pub, PUB_FEEDS):
+            PUB_STATUS.append({"publisher": feed[0], "url": feed[1], "ok": rows is not None and len(rows) > 0, "items": len(rows or []), "error": err})
+            print(f"  publisher feed {'OK  ' if rows else 'FAIL'} {feed[0]}: {len(rows or [])} {err}")
+            allrows += rows or []
+    now = dt.datetime.utcnow()
+    rows, seen = [], set()
+    for r in allrows:
+        if r["when"] is None:
+            r["when"] = now
+        r["age_h"] = max(0.0, (now - r["when"]).total_seconds() / 3600)
+        k = (r["brand"], norm_t(r["t"]))
+        if r["age_h"] > 36 or PUB_JUNK.search(r["t"]) or k in seen:
+            continue
+        seen.add(k)
+        r["k"], r["c"] = _pub_words(r["t"]), _pub_caps(r["t"])
+        rows.append(r)
+    PUB_ROWS.extend(rows)
+
+    def same(a, b):
+        ov = a["k"] & b["k"]
+        return len(ov) >= 3 and len(ov) / max(1, min(len(a["k"]), len(b["k"]))) >= 0.45 and len(a["c"] & b["c"]) >= 1
+    clusters = []
+    for r in sorted(rows, key=lambda r: r["age_h"]):
+        for c in clusters:
+            if any(same(r, o) for o in c):
+                c.append(r)
+                break
+        else:
+            clusters.append([r])
+    out = []
+    for c in clusters:
+        pubs = []
+        for r in c:
+            if r["brand"] not in pubs:
+                pubs.append(r["brand"])
+        lead = c[0]  # newest headline leads
+        n = len(pubs)
+        age = lead["age_h"]
+        score = 52 + 9 * (n - 1) + max(0, 10 - age * 0.6) + (2 if lead["sec"] == "top" else 0)
+        ago = "just now" if age < 1 else f"{int(round(age))}h ago"
+        if n >= 2:
+            metric = f"Covered by {n} major publishers"
+            note = f"{', '.join(pubs[:-1])} and {pubs[-1]} are all covering this story. Published by {lead['pub']} {ago}."
+        else:
+            metric = f"{lead['pub']} · {ago}"
+            note = f"Headline from {lead['pub']}, published {ago}."
+        others = [r for r in c if r is not lead]
+        hint = lead["hint"]
+        cd = cand(lead["t"], lead["u"], lead["pub"], "{0.scheme}://{0.netloc}/".format(urllib.parse.urlparse(lead["u"])), lead["when"].strftime("%Y-%m-%d"),
+                  metric, note, score, "headline", ctx=lead["t"], hint=hint, topic=lead["t"])
+        cd["pubs"] = pubs
+        cd["npubs"] = n
+        cd["pub_age_h"] = round(age, 1)
+        if others:
+            cd["news"] = [{"h": r["t"], "s": r["pub"], "u": r["u"], "pub": 1} for r in others[:3]]
+        out.append(cd)
+    multi = sum(1 for c in out if c["npubs"] >= 2)
+    print(f"Publisher headlines: {len(rows)} kept from {sum(1 for s in PUB_STATUS if s['ok'])}/{len(PUB_FEEDS)} feeds, {len(out)} stories, {multi} covered by 2+ publishers")
+    return sorted(out, key=lambda c: -c["score"])
+
+
+def publisher_context(term, n=2):
+    """Headlines from the publisher feeds that name this topic (all topic words present). Replaces the old Google News lookup."""
+    toks = _wiki_news_tokens(term) if "_wiki_news_tokens" in globals() else _tokens(term)
+    if not toks:
+        return []
+    out, seen = [], set()
+    for r in sorted(PUB_ROWS, key=lambda r: r["age_h"]):
+        low = " " + norm_t(r["t"]) + " "
+        if r["t"].lower() in seen or not all(re.search(r"\b" + re.escape(norm_t(w)) + r"\b", low) for w in toks):
+            continue
+        seen.add(r["t"].lower())
+        out.append({"h": r["t"], "s": r["pub"], "u": r["u"], "pub": 1})
+        if len(out) >= n:
+            break
+    return out
+
+
+def attach_publisher_news(wiki_rows):
+    """Wikipedia spikes: attach recent major-publisher headlines that name the subject (never asserted as the cause)."""
+    got = 0
+    for c in wiki_rows:
+        news = publisher_context(c["topic"])
+        if not news:
+            continue
+        got += 1
+        c["news"] = news
+        c["pv"] = c["note"]
+        c["title"] = clean(f'{c["topic"]}: Wikipedia traffic {c["metric"].split(" · ")[-1]} overnight. Latest news: {news[0]["h"]}', 190)
+        c["note"] = clean(f'{news[0]["h"]} ({news[0]["s"]}). {c["note"]}', 300)
+    print(f"Wikipedia: {got} of {len(wiki_rows)} spike stories have recent publisher-headline context")
+
 SOURCES = [
+    ("Major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, Ars Technica, Variety, THR, ESPN)", publisher_headlines),
     ("Google Trends (US + 5 states)", google_trends), ("Bluesky trending topics", bluesky_trends), ("Wikipedia breakout spikes", wiki_spikes),
     ("Hacker News front page", hacker_news), ("Mastodon trending links", mastodon_links), ("GitHub breakout repos", github_breakouts),
     ("Crypto 24h movers (CoinGecko / CoinPaprika)", crypto_movers), ("Spaceflight News API", space_news), ("Launch Library 2", launches),

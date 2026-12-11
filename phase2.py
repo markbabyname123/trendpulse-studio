@@ -111,7 +111,8 @@ def viral_posts():
         age = _age_h(p["d"])
         p["eng"], p["age"] = int(eng), round(age, 1)
         p["vel"] = int(eng / age)
-        p["cat"] = _cat(p.pop("_t", "") + " " + p["h"])
+        p["_full"] = p.pop("_t", "")
+        p["cat"] = _cat(p["_full"] + " " + p["h"])
         p["d"] = (p["d"] or "")[:16]
         p.pop("full_len", None)
         # cross-platform comparable score: engagement per hour on a log scale, scaled per platform's typical volume
@@ -125,9 +126,58 @@ def viral_posts():
         if per.get(p["p"], 0) < 25:
             per[p["p"]] = per.get(p["p"], 0) + 1
             out.append(p)
+    out = mainstream_posts(out)
+    for p in out:
+        p.pop("_full", None)
     print(f"viral posts: {len(out)} kept ({status})")
     return out[:POST_MAX], status
 
+
+
+# ------------------------------------------------------------------ mainstream filter for /viral-posts/ (Daniel: average-person stories, not niche dev/Mastodon chatter)
+DEV_RX = re.compile(r"(github|gitlab|\bnpm\b|\bpypi\b|\bcrates\b|\brust\b|golang|\blinux\b|kernel|compiler|\bregex\b|kubernetes|docker|"
+                    r"prompt injection|vulnerabilit|\bcve-\d|exploit|\bcli\b|\bapi\b|self-host|open[- ]source|\bsdk\b|typescript|javascript|"
+                    r"python|\bllm\b inference|mastodon v\d|fediverse|activitypub|\brepo\b|pull request|dependency|orm\b|postgres|sqlite|"
+                    r"\bios \d+ as an app|transcribe \d|qwen|deepseek|show hn|ask hn|launch hn|technical debt|wayland|\bvim\b|emacs)", re.I)
+LOWINFO_RX = re.compile(r"^[\W\d_]*$")  # emoji / punctuation only
+
+
+def _headline_tokens():
+    out = []
+    for r in S.PUB_ROWS:
+        out.append((r["k"], r["c"], r["pub"], r["t"], r["u"]))
+    return out
+
+
+def mainstream_posts(posts):
+    """Keep posts an average person would find interesting: drop dev/programming jargon, fediverse meta and content-free posts;
+    boost posts about stories major publishers are covering right now."""
+    heads = _headline_tokens()
+    kept, dropped = [], {"dev": 0, "lowinfo": 0}
+    for p in posts:
+        text = p.get("h") or ""
+        full = p.get("_full") or text
+        words = re.findall(r"[A-Za-z]{2,}", full)
+        if len(words) < 12 or LOWINFO_RX.match(text):
+            dropped["lowinfo"] += 1
+            continue
+        if DEV_RX.search(full) or (p["p"] == "mastodon" and re.search(r"\b(mastodon|fedi|instance|boost(ed)? this)\b", text, re.I)):
+            dropped["dev"] += 1
+            continue
+        k = S._pub_words(full)
+        best = None
+        for hk, hc, pub, ht, hu in heads:
+            ov = k & hk
+            if len(ov) >= 2 and len(ov & hc) >= 1:
+                best = (pub, ht, hu)
+                break
+        if best:
+            p["nw"] = {"s": best[0], "h": best[1], "u": best[2]}
+            p["s"] = min(99, p["s"] + 8)
+        kept.append(p)
+    kept.sort(key=lambda p: -p["s"])
+    print(f"viral posts mainstream filter: kept {len(kept)} of {len(posts)} (dropped {dropped}); {sum(1 for p in kept if p.get('nw'))} match a major-publisher headline")
+    return kept
 
 def on_this_day():
     et = S.NOW - dt.timedelta(hours=5)

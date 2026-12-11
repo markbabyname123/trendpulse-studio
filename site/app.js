@@ -15,7 +15,10 @@
     // One deduped pool for "Most Viral Right Now"
     DATA.industries.forEach((i) => i.items.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; }));
     ALL = Object.values(pool).sort((a, b) => b.score - a.score);
-    TOP = { key: "top", label: "Most Viral Right Now", emoji: "🔥", blurb: "The highest Viral Potential Scores across all 22 industries, refreshed every few hours.", items: ALL.slice(0, 40) };
+    // Homepage: server-curated mainstream news order (major-publisher headlines, multi-publisher stories first). Falls back to score order.
+    const HOME = Array.isArray(DATA.home) && DATA.home.length ? DATA.home : ALL.slice(0, 40);
+    HOME.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; });
+    TOP = { key: "top", label: "Most Viral Right Now", emoji: "🔥", blurb: "Breaking news from major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, ESPN, Variety and more). Stories covered by several publishers or also trending on Google, Wikipedia or social rank first.", items: HOME };
   }
   setData(DATA);
   const pageStory = STORY_ID ? pool[STORY_ID] : null;  // an older story may not be in the live feeds any more; keep it selectable
@@ -45,7 +48,7 @@
       items = ALL.filter((it) => { const hay = (it.title + " " + it.topic + " " + it.note + " " + ((it.news || []).map((n) => n.h).join(" ")) + " " + it.source + " " + (window.IND_LABELS[it.ind] || "")).toLowerCase(); return words.every((w) => hay.includes(w)); });
     } else items = cur().items.slice();
     if (sort === "new") items.sort((a, b) => (b.date || "").localeCompare(a.date || "") || b.score - a.score);
-    else items.sort((a, b) => b.score - a.score);
+    else if (q || tab !== "top" || !(Array.isArray(DATA.home) && DATA.home.length)) items.sort((a, b) => b.score - a.score);
     return items;
   }
   function whyBlock(it) {
@@ -78,11 +81,26 @@
         <div class="chips"><span class="chip metric">${esc(it.metric)}</span><span class="chip">${(byKey[it.ind] || {}).emoji || ""} ${esc(window.IND_LABELS[it.ind] || "")}</span>${it.date ? `<span class="chip">${esc(it.date)}</span>` : ""}${extraChips(it)}</div>
         ${whyBlock(it)}
         <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span>${it.sb ? `<span class="sbl">Score math: ${esc(math(it))}</span>` : ""}</div>
-        <button type="button" class="go">Write posts</button></div></li>`).join("") : `<li class="empty">No stories match. Try a different word.</li>`;
+        <button type="button" class="go">Write posts</button>${cardShare(it)}</div></li>`).join("") : `<li class="empty">No stories match. Try a different word.</li>`;
     $("trendList").querySelectorAll("li[data-id]").forEach((li) => {
       const go = () => { pick(li.dataset.id, true); if (innerWidth < 900) $("studio").scrollIntoView({ behavior: "smooth" }); };
       li.querySelector(".t").onclick = go; li.querySelector(".go").onclick = go;
     });
+  }
+  const cardShare = (it) => {
+    const url = location.origin + (it.slug ? storyUrl(it) : "/");
+    const text = `${it.title}\n\n${url}`;
+    return `<span class="card-share"><a class="x sm op" href="${esc("https://x.com/intent/post?text=" + enc(text))}" target="_blank" rel="noopener noreferrer" aria-label="Share on X">X</a>` +
+      `<a class="x sm op" href="${esc("https://www.threads.com/intent/post?text=" + enc(text))}" target="_blank" rel="noopener noreferrer" aria-label="Share on Threads">Threads</a>` +
+      `<a class="x sm op" href="${esc("https://bsky.app/intent/compose?text=" + enc(text))}" target="_blank" rel="noopener noreferrer" aria-label="Share on Bluesky">Bluesky</a></span>`;
+  };
+  function syncStoryShare(st) {
+    const bar = $("storyShare"); if (!bar || !st) return;
+    const url = location.origin + (st.slug ? storyUrl(st) : "/");
+    const text = `${st.title}\n\n${url}`;
+    const U = { xx: "https://x.com/intent/post?text=" + enc(text), th: "https://www.threads.com/intent/post?text=" + enc(text),
+      bs: "https://bsky.app/intent/compose?text=" + enc(text), li: LI_URL(url), fb: "https://www.facebook.com/sharer/sharer.php?u=" + enc(url) };
+    bar.querySelectorAll("a").forEach((a) => { for (const k in U) if (a.classList.contains(k)) a.href = U[k]; });
   }
   function pick(id, userPick) {
     story = pool[id] || null; variant = 0;
@@ -90,6 +108,7 @@
     if (story) {
       if (userPick && story.slug) history.replaceState(null, "", storyUrl(story));  // clean permalink, no query string
     }
+    syncStoryShare(story);
     drafts();
   }
   function xLength(t) { return t.replace(/https?:\/\/\S+/g, "x".repeat(23)).length; }
@@ -119,7 +138,7 @@
   const enc = encodeURIComponent;
   const PL = {
     x: ["Open in X", "xx", (u, t) => "https://x.com/intent/post?text=" + enc(t)],
-    threads: ["Open in Threads", "th", (u, t) => "https://www.threads.net/intent/post?text=" + enc(t)],
+    threads: ["Open in Threads", "th", (u, t) => "https://www.threads.com/intent/post?text=" + enc(t)],
     bluesky: ["Open in Bluesky", "bs", (u, t) => "https://bsky.app/intent/compose?text=" + enc(t)],
     linkedin: ["Open in LinkedIn", "li", (u, t) => LI_URL(u)],
     facebook: ["Open in Facebook", "fb", (u, t) => FB_URL(u, t)],
@@ -133,16 +152,19 @@
   const COPY_FIRST = { li: "Draft copied! Paste it in the LinkedIn box", fb: "Copied! Paste it in the Facebook post", tt: "Script copied! Opening TikTok…", yt: "Script copied! Opening YouTube…" };
   const textFor = (ch, t) => ch === "xthread" ? t.split(/\n\n---\n\n/)[0] : t;   // a thread opens with post 1; reply with the rest
   const platUrl = (k, ch, u, t) => PL[k][2](u, textFor(ch, t));
-  const openBtns = (ch, u, t) => (CH_PL[ch] || []).map((k) => `<a class="x op ${PL[k][1]}" data-pl="${k}"${k === "email" ? "" : ' target="_blank" rel="noopener noreferrer"'}` +
-    `${t !== undefined ? ` href="${esc(platUrl(k, ch, u, t))}"` : ""}>${PL[k][0]}${ch === "xthread" && k !== "email" ? " (post 1)" : ""}</a>`).join("");
+  // Platforms that only accept a link (LinkedIn, Facebook) share OUR story page (it has the headline, share image and drafts),
+  // not the third-party source article.
+  const linkFor = (u) => (story && story.slug && story.url === u) ? location.origin + storyUrl(story) : u;
+  const draftPls = (ch) => { const b = CH_PL[ch] || []; return ch === "newsletter" || b.includes("linkedin") ? b : b.concat(["linkedin", "facebook"]); };
+  const openBtns = (ch, u, t) => draftPls(ch).map((k) => `<a class="x op ${PL[k][1]}" data-pl="${k}"${k === "email" ? "" : ' target="_blank" rel="noopener noreferrer"'}` +
+    `${t !== undefined ? ` href="${esc(platUrl(k, ch, linkFor(u), t))}"` : ""}>${PL[k][0]}${ch === "xthread" && k !== "email" ? " (post 1)" : ""}</a>`).join("");
   const wireCopy = (root) => Object.keys(COPY_FIRST).forEach((c) => root.querySelectorAll(".op." + c).forEach((a) => withCopy(a, COPY_FIRST[c])));
   const XISH = { x: 1, contrarian: 1, poll: 1 };
   const NOLINK = { newsletter: 1, hooks: 1, shorts: 1, subjects: 1, xthread: 1, poll: 1 };
   function drafts() {
-    if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; if ($("shareTools")) $("shareTools").innerHTML = ""; return; }
+    if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; return; }
     $("picked").innerHTML = `<span class="vs ${badge(story.score)}">${story.score}</span> <b>${esc(story.title)}</b><span class="m">${esc(story.metric)} · <a href="${esc(story.url)}" target="_blank" rel="noopener nofollow">${esc(story.source)}</a></span>${story.news && story.news.length ? `<span class="m">Why it's trending: <a href="${esc(story.news[0].u)}" target="_blank" rel="noopener nofollow">${esc(story.news[0].h)}</a> (${esc(story.news[0].s)})</span>` : ""}${story.slug ? `<span class="m">Permalink: <a class="permalink" href="${storyUrl(story)}">${esc(location.host + storyUrl(story))}</a> <button type="button" class="ghost sm" id="copyLink">Copy link</button></span>` : ""}`;
     if (story.stat) $("picked").insertAdjacentHTML("beforeend", `<span class="m"><b>📈 ${esc(story.stat)}</b></span>`);
-    window.TP_CURRENT = story; if (window.TPShare) window.TPShare.render(story);
     const cl = $("copyLink"); if (cl) cl.onclick = async () => { const u = location.origin + storyUrl(story); try { await navigator.clipboard.writeText(u); } catch (x) {} cl.textContent = "Copied ✓"; setTimeout(() => cl.textContent = "Copy link", 1400); };
     const list = buildDrafts(story, story.ind, variant).filter((d) => d.ch === channel);
     const addLink = $("addLink").checked;
@@ -159,7 +181,7 @@
         const t = ta.value, L = xLength(t);
         el.querySelector(".len").innerHTML = XISH[ch] ? `<span class="${L > 280 ? "over" : ""}">${L}/280</span>${L > 280 ? " · post as a thread or trim" : ""}` : ch === "threads" ? `<span class="${t.length > 500 ? "over" : ""}">${t.length}/500</span>` : `${t.length} characters`;
         el.querySelector(".hk").textContent = XISH[ch] ? `Hook score ${hook(t)}` : "";
-        el.querySelectorAll(".op").forEach((op) => { op.href = platUrl(op.dataset.pl, ch, story.url, t); });
+        el.querySelectorAll(".op").forEach((op) => { op.href = platUrl(op.dataset.pl, ch, linkFor(story.url), t); });
       };
       ta.oninput = upd; upd();
       wireCopy(el);
@@ -174,6 +196,28 @@
     wireCopy($("savedList"));
     $("savedList").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const a = store.get(); a.splice(+b.dataset.del, 1); store.set(a); saved(); });
   }
+
+  // "Copy Post": copies a stats-first post for the selected story (headline, why it's trending, Viral Score, permalink). No image card.
+  function statsPost(st) {
+    const lines = [];
+    if (st.stat) lines.push("📈 " + st.stat);
+    lines.push(st.title);
+    const w = st.news && st.news.length ? `${st.news[0].h} (${st.news[0].s})` : (st.note || st.metric || "");
+    if (w && w !== st.title) lines.push("Why it's trending: " + w);
+    const extra = ["Viral Score " + st.score + "/100"];
+    if (st.rk) extra.push("#" + st.rk + " most viral right now");
+    if ((st.xs || 1) >= 2) extra.push("confirmed across " + st.xs + " sources");
+    lines.push(extra.join(" · "));
+    lines.push(location.origin + (st.slug ? storyUrl(st) : "/"));
+    return lines.join("\n\n");
+  }
+  const cpp = $("copyPostStats");
+  if (cpp) cpp.onclick = async () => {
+    if (!story) return;
+    const t = statsPost(story);
+    try { await navigator.clipboard.writeText(t); } catch (x) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    cpp.textContent = "Copied ✓"; setTimeout(() => cpp.textContent = "Copy Post", 1600);
+  };
 
   document.querySelectorAll("#chan button, #gen button").forEach((b) => b.onclick = () => { channel = b.dataset.ch; document.querySelectorAll("#chan button, #gen button").forEach((x) => x.classList.toggle("on", x === b)); drafts(); });
   $("remix").onclick = () => { variant++; drafts(); };

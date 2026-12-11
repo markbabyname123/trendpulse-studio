@@ -19,7 +19,11 @@ check(len(d["industries"]) == 22, "22 industries")
 home = open("dist/index.html").read()
 check('content="index, follow"' in home and "/biggest-movers/" in home, "home is indexable and links to /biggest-movers/")
 check('id="gen"' in home and all(f'data-ch="{c}"' in home for c in ("threads", "hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "Threads + 6 generator tabs present")
-check("/share.js?v=" in home and os.path.exists("dist/share.js"), "share.js shipped and cache-busted")
+check("share.js" not in home and not os.path.exists("dist/share.js") and 'id="shareTools"' not in home, "share-card PNG UI (share.js) removed")
+check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}c"', home) is not None, "app.js cache-busted with new version suffix")
+check(not any("Download Share Card" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.html", recursive=True)), "no Download Share Card button anywhere")
+check('id="copyPostStats">Copy Post<' in home and "Copy post with stats" not in home, "'Copy Post' button present (renamed from Copy post with stats)")
+check('id="storyShare"' in home and home.count('id="storyShare"') == 1, "native story share bar on /")
 mv = open("dist/biggest-movers/index.html").read()
 check("<h2>" in mv and mv.count("<li>") >= 10 and 'content="index, follow"' in mv, f"/biggest-movers/ has sections ({mv.count('<li>')} entries)")
 check(not os.path.exists("dist/_movers.html") and not os.path.exists("dist/_industry.html"), "templates removed from dist")
@@ -45,8 +49,8 @@ for p in pages:
             bad.append("indexable but not in sitemap: " + url)
         if not rich:
             bad.append("indexable without context: " + url)
-    if 'id="shareTools"' not in t:
-        bad.append("no share tools: " + url)
+    if 'id="storyShare"' not in t or 'target="_blank" rel="noopener noreferrer">X</a>' not in t:
+        bad.append("no native story share bar: " + url)
 check(not bad, f"story SEO hygiene ({n_idx} index, {n_no} noindex, {n_sp} sparklines, {n_wd} quick facts)" + ("" if not bad else ": " + "; ".join(bad[:5])))
 check(n_sp >= 5 and n_wd >= 5, "at least 5 story pages with sparkline and with quick facts")
 h = json.load(open("dist/data/rank_history.json"))

@@ -58,7 +58,7 @@ def seed_archive(archive):
     return seeded
 
 
-def assign_slugs(out_ind, archive):
+def assign_slugs(out_ind, archive, extra=()):
     """Give every story a stable, unique, readable slug. Known ids keep the slug they already have, and the same
     story coming back with a refreshed title/number (new id, same link and topic) keeps its old permalink."""
     key = lambda x: (x.get("url"), x.get("topic"))
@@ -88,6 +88,10 @@ def assign_slugs(out_ind, archive):
     for ind in out_ind:  # the same story listed under two industries shares one slug
         for it in ind["items"]:
             it["slug"] = by_id[it["id"]]
+    for it in extra:  # homepage-only stories (major-publisher headlines) get a permalink too
+        if it["id"] not in by_id:
+            by_id[it["id"]] = it.get("slug") or make(it)
+        it["slug"] = by_id[it["id"]]
 
 
 def run_sources():
@@ -173,6 +177,20 @@ def main():
         rows[:] = [freshen(c, prev_ids) for c in rows if age_of(c) <= MAX_AGE_DAYS or c.get("kind") == "data"]
     pool, seen, sigs = [], set(), []
     stop = {"that", "this", "with", "from", "after", "over", "into", "about", "their", "they", "have", "what", "will", "your", "says", "said", "just", "more"}
+    # Google Trends topics / Wikipedia spikes without news: match headlines from the major-publisher feeds (replaces Google News RSS lookups)
+    tn = S.SOURCES[0][0]
+    gt_name = next(n for n, _ in S.SOURCES if n.startswith("Google Trends"))
+    for row in S.MEM_NONEWS:
+        news = S.publisher_context(row["term"])
+        if news and not any(norm(x["topic"]) == norm(row["term"]) for x in results.get(gt_name, [])):
+            lead = news[0]
+            c = S.cand(f'"{row["term"]}" is surging on Google. Latest news: ' + lead["h"], "https://trends.google.com/trends/explore?geo=" + row["geo"] + "&date=now%201-d&q=" + urllib.parse.quote(row["term"]),
+                       "Google Trends", "https://trends.google.com/trending?geo=US", row["when"], f"{row['traffic']:,}+ searches{row['local']}", f"{lead['h']} ({lead['s']})", row["score"], "search",
+                       weak=" ".join(x["h"] for x in news), topic=row["term"])
+            c["title"] = S.clean(c["title"], 170)
+            c["news"] = news
+            results.setdefault(gt_name, []).append(c)
+    S.attach_publisher_news(results.get("Wikipedia breakout spikes", []))
     allc = [c for name, _ in S.SOURCES for c in results.get(name, [])]
     E.cross_source(allc)                      # "Confirmed across N sources"
     for c in allc:                            # Weighted Acceleration Viral Score (30/25/20/15/10)
@@ -180,15 +198,35 @@ def main():
     allc.sort(key=lambda c: -c["score"])
     for c in allc:
         k = norm(c["topic"])[:60]
-        if not c["title"] or k in seen:
+        if not c["title"]:
             continue
-        free_text = c["kind"] in ("community", "social", "news", "filing", "paper")  # headlines, not our templated titles
+        free_text = c["kind"] in ("community", "social", "news", "filing", "paper", "headline")  # headlines, not our templated titles
         words = {w for w in norm(c["title"]).split() if len(w) > 3 and w not in stop} if free_text else set()
-        if len(words) >= 3 and any(len(words & o) / len(words | o) >= 0.45 for o in sigs):
+        dup = next((o for o, ow in sigs if len(words) >= 3 and len(words & ow) / len(words | ow) >= 0.45), None) if len(words) >= 3 else None
+        if dup is None and k in seen:
+            dup = next((o for o in pool if norm(o["topic"])[:60] == k), None)
+        if dup is not None or k in seen:
+            if dup is not None and c.get("kind") == "headline" and dup.get("kind") != "headline":
+                # the major-publisher version of this story replaces the niche version and keeps its corroboration
+                c.setdefault("corrob", [])
+                for f in [dup["source"].split(" · ")[0]] + dup.get("corrob", []):
+                    if f not in c["corrob"]:
+                        c["corrob"].append(f)
+                if dup in pool:
+                    pool[pool.index(dup)] = c
+                    c["inds"], c["sec"], c["id"] = dup.get("inds"), dup.get("sec", []), dup.get("id")
+                    if not c["inds"]:
+                        ranked = I.classify(c["topic"], c["ctx"], c.get("hint"), c.get("weak", ""))
+                        c["inds"] = [kk for kk, _ in ranked] or ["ai-tech"]
+                sigs = [(c if o is dup else o, ow) for o, ow in sigs]
+            elif dup is not None:
+                f = c["source"].split(" · ")[0]
+                if f != dup["source"].split(" · ")[0] and f not in dup.setdefault("corrob", []) and f not in dup.get("pubs", []):
+                    dup["corrob"].append(f)
             continue  # same story from another outlet or source
         seen.add(k)
         if words:
-            sigs.append(words)
+            sigs.append((c, words))
         if True:
             ranked = I.classify(c["topic"], c["ctx"], c.get("hint"), c.get("weak", ""))
             if not ranked:
@@ -237,10 +275,10 @@ def main():
                 c["xs"] = 1
                 E.compose(c, prev_ids)
                 words = {w for w in norm(c["title"]).split() if len(w) > 3 and w not in stop}
-                if norm(c["topic"])[:60] in seen or (len(words) >= 3 and any(len(words & o) / len(words | o) >= 0.45 for o in sigs)):
+                if norm(c["topic"])[:60] in seen or (len(words) >= 3 and any(len(words & ow) / len(words | ow) >= 0.45 for _, ow in sigs)):
                     continue
                 seen.add(norm(c["topic"])[:60])
-                sigs.append(words)
+                sigs.append((c, words))
                 c["inds"] = [k]
                 c["id"] = hashlib.sha1((c["url"] + c["title"]).encode()).hexdigest()[:10]
                 buckets[k].append(c)
@@ -289,16 +327,116 @@ def main():
             c.setdefault("ind", c.get("inds", [key])[0])
         out_ind.append({"key": key, "label": label, "emoji": emoji, "blurb": blurb, "status": state, "items": [slim(c, key) for c in items]})
         print(f"{key:28s} {len(items):2d}  {state}")
+    home = curate_home(pool)
     archive = seed_archive(prev_archive())
-    assign_slugs(out_ind, archive)
+    assign_slugs(out_ind, archive, home)
     empty = [i["key"] for i in out_ind if not i["items"]]
     if empty or live < MIN_SOURCES:
         sys.exit(f"Build stopped: empty industries {empty}, {live} live sources. Site keeps its last published data.")
-    data = {"site": SITE_NAME, "updated": S.NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": status, "industries": out_ind}
+    data = {"site": SITE_NAME, "updated": S.NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": status, "industries": out_ind,
+            "home": [slim(c, (c.get("inds") or ["ai-tech"])[0]) for c in home]}
+    print("homepage (curated): " + " | ".join(f"{h['title'][:50]} [{h['source']}]" for h in data["home"][:10]))
     if os.environ.get("TP_DRY"):
         json.dump(data, open("/tmp/tp_data.json", "w"), indent=1)
         return
     render(data, archive)
+
+
+# ---------------------------------------------------------------- Google-News-style homepage curation
+NICHE_SRC = ("Federal Register", "OpenAlex", "arXiv", "SEC EDGAR", "U.S. Treasury", "Apple Books", "GitHub", "CoinGecko", "CoinPaprika")
+CORROB_SRC = ("Hacker News", "Wikipedia pageviews", "Google Trends", "Bluesky trending", "Mastodon trending", "Apple Music", "Apple Podcasts", "App Store")
+MEDICAL_RX = re.compile(r"\b(disease|syndrome|disorder|deficiency|infection|virus|bacteria|symptoms?|gene|protein|enzyme|cancer|tumou?r|"
+                        r"medicine|medical|drug|patients?|diagnos\w*|anatom\w*|pathology)\b", re.I)
+
+
+def _fam_of(c):
+    return c["source"].split(" · ")[0].strip()
+
+
+def home_niche(c):
+    """Dry / niche filler that must stay off the main homepage feed (it can still live in industry tabs and hubs)."""
+    f = _fam_of(c)
+    if f.startswith(NICHE_SRC) or c.get("kind") in ("repo", "filing", "paper", "market"):
+        return True
+    if c.get("kind") == "chart" and "Books" in c.get("source", ""):
+        return True
+    if c.get("kind") == "spike":  # Wikipedia spikes only count when a major publisher is covering the subject
+        pubs = [n for n in c.get("news") or [] if n.get("pub")]
+        if not pubs or MEDICAL_RX.search(c.get("topic", "")):
+            return True
+    return False
+
+
+def _corrob(c):
+    out = []
+    for f in list(c.get("corrob") or []) + list(c.get("xsrc") or []):
+        f = f.split(" · ")[0].strip()
+        if f and f not in out and f != _fam_of(c) and f not in (c.get("pubs") or []):
+            out.append(f)
+    return out
+
+
+def curate_home(pool, limit=40):
+    """Homepage order: major-publisher stories first (2+ publishers, then corroborated by HN / Wikipedia / Trends / social),
+    then other fresh publisher headlines, then corroborated non-niche trend signals. Niche filler is excluded."""
+    heads = [c for c in pool if c.get("kind") == "headline"]
+    others = [c for c in pool if c.get("kind") != "headline" and not home_niche(c)]
+
+    def hkey(c):
+        n = c.get("npubs") or 1
+        cor = len([f for f in _corrob(c) if f.startswith(CORROB_SRC)])
+        tier = 0 if n >= 2 else 1 if cor else 2
+        return (tier, -n, -cor, c.get("pub_age_h") or 0, -c["score"])
+    heads.sort(key=hkey)
+    home, per_pub = [], {}
+    for c in heads:
+        b = c.get("pubs", [_fam_of(c)])[0]
+        cap = 6 if (c.get("npubs") or 1) >= 2 else 4
+        if per_pub.get(b, 0) >= cap:
+            continue
+        per_pub[b] = per_pub.get(b, 0) + 1
+        home.append(c)
+        if len(home) >= 30:
+            break
+    for c in sorted([o for o in others if _corrob(o)], key=lambda c: -c["score"]):
+        if len(home) >= limit:
+            break
+        home.append(c)
+    for c in home:
+        n = c.get("npubs") or 1
+        cor = [f for f in _corrob(c) if f.startswith(CORROB_SRC)]
+        if c.get("kind") == "headline":
+            bits = []
+            if n >= 2:
+                bits.append(f"📰 Covered by {n} major publishers: " + ", ".join(c["pubs"]))
+            if cor:
+                bits.append("also trending on " + ", ".join(cor[:3]))
+            if bits:
+                c["stat"] = " · ".join(bits)
+    return home[:limit]
+
+
+
+def share_bar(title, url, label="Share this story"):
+    """Native share links (real <a href> with target=_blank): work before any JS runs and are never popup-blocked."""
+    q = urllib.parse.quote
+    text = f"{title}\n\n{url}"
+    links = [("X", "xx", "https://x.com/intent/post?text=" + q(text)),
+             ("Threads", "th", "https://www.threads.com/intent/post?text=" + q(text)),
+             ("Bluesky", "bs", "https://bsky.app/intent/compose?text=" + q(text)),
+             ("LinkedIn", "li", "https://www.linkedin.com/sharing/share-offsite/?url=" + q(url)),
+             ("Facebook", "fb", "https://www.facebook.com/sharer/sharer.php?u=" + q(url))]
+    return (f'<div class="story-share" id="storyShare"><span class="label">{esc(label)}</span><div class="actions">' +
+            "".join(f'<a class="x sm op {c}" href="{esc(u)}" target="_blank" rel="noopener noreferrer">{n}</a>' for n, c, u in links) +
+            "</div></div>")
+
+
+def share_row(text, label_prefix="Share on"):
+    """Compact native share links for a ready-to-post hook (hub pages)."""
+    q = urllib.parse.quote
+    links = [("X", "https://x.com/intent/post?text=" + q(text)), ("Threads", "https://www.threads.com/intent/post?text=" + q(text)),
+             ("Bluesky", "https://bsky.app/intent/compose?text=" + q(text))]
+    return "".join(f'<a class="x sm op" href="{esc(u)}" target="_blank" rel="noopener noreferrer">{label_prefix} {n}</a>' for n, u in links)
 
 
 MEM = {}
@@ -440,6 +578,10 @@ def item_li(it, key):
 def movers_page(data, allitems, fill, upd_txt):
     """/biggest-movers/: rank climbers (from the 4-hourly history), new breakouts, attention surges and velocity spikes."""
     items = list(allitems.values())
+    have = {i["id"] for i in items}
+    items += [h for h in data.get("home", []) if h["id"] not in have]  # homepage-only major-publisher headlines
+    news_movers = [h for h in data.get("home", []) if h.get("kind") == "headline"][:15]
+    items = [i for i in items if not home_niche(i)]  # no obscure Wikipedia / dev / filing filler in the mover lists
     li = lambda it, extra: (f'<li><span class="vs {badge(it["score"])}">{it["score"]}</span> <a class="t" href="/story/{it["slug"]}/">{esc(it["title"])}</a>'
                             f'<span class="m"><b class="mvb">{esc(extra)}</b> · {esc(it["metric"])} · {esc(it["source"])}</span></li>')
     climb = sorted([i for i in items if ((i.get("mv") or {}).get("d") or 0) > 0], key=lambda i: (-i["mv"]["d"], -i["score"]))[:15]
@@ -450,6 +592,9 @@ def movers_page(data, allitems, fill, upd_txt):
     if not new and not climb:  # very first build: everything is new, so lead with the highest-velocity stories
         new = sorted(items, key=lambda i: -(i.get("sb") or [i["score"]])[0])[:15]
     sec = []
+    if news_movers:
+        sec.append(("📰 Breaking news movers", "Mainstream stories from major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, ESPN, Variety, The Hollywood Reporter and more). Stories covered by several publishers, or also trending on Google, Wikipedia or social, come first.",
+                    "".join(li(i, i.get("stat") or i["metric"]) for i in news_movers)))
     if climb:
         sec.append(("🚀 Biggest rank climbers", "Stories that gained the most spots on our global Viral Score board (snapshots every 4 hours).",
                     "".join(li(i, i["mv"].get("long") or i["mv"]["txt"]) for i in climb)))
@@ -526,7 +671,7 @@ def phase2_pages(data, allitems, fill, upd):
             evs = otd.get("events", [])
             body = "".join(
                 f'<li class="otd"><b class="yr">{ev["year"]}</b> <span>{esc(ev["text"])}</span> <a href="{esc(ev["url"])}" rel="noopener" target="_blank">Wikipedia ↗</a>'
-                f'<div class="hooks">' + "".join(f'<div class="hook"><span>{esc(h)}</span><button type="button" class="ghost sm" data-copy="{esc(h)}">Copy</button></div>' for h in P.otd_hooks(ev, otd["date"])) +
+                f'<div class="hooks">' + "".join(f'<div class="hook"><span>{esc(h)}</span><button type="button" class="ghost sm" data-copy="{esc(h)}">Copy</button>{share_row(h)}</div>' for h in P.otd_hooks(ev, otd["date"])) +
                 "</div></li>" for ev in evs)
             body = f'<ol class="trend-list static otd-list">{body}</ol>' if evs else "<p>No events loaded this refresh. Check back soon.</p>"
             n = len(evs)
@@ -537,6 +682,10 @@ def phase2_pages(data, allitems, fill, upd):
             desc = f"What happened on {otd.get('date', 'this day')} in history: {n} notable events with copy-ready social media hooks. Refreshed daily."
         else:
             hits = P.hub_items(key, items)
+            if key == "breaking-trends":  # lead with mainstream major-publisher breaking news (multi-publisher first)
+                news = [h for h in data.get("home", []) if h.get("kind") == "headline"]
+                ids = {h["id"] for h in news}
+                hits = (news + [h for h in hits if h["id"] not in ids and not home_niche(h)])[:30]
             n = len(hits)
             movers = [it for it in hits if ((it.get("mv") or {}).get("d") or 0) > 0 or (it.get("mv") or {}).get("new")][:5]
             srcs = {}
@@ -575,9 +724,11 @@ def phase2_pages(data, allitems, fill, upd):
         e, lab = p["e"], eng_lab[p["p"]]
         eng = f'{e["likes"]:,} {lab[0]}' + (f' · {e["reposts"]:,} {lab[1]}' if lab[1] else "") + f' · {e["replies"]:,} {lab[2]}'
         cat = ind_lab.get(p["cat"], "🌐 General")
+        nw_html = (f'<span class="m nw">📰 In the news: <a href="{esc(p["nw"]["u"])}" target="_blank" rel="noopener noreferrer">{esc(p["nw"]["h"])}</a> ({esc(p["nw"]["s"])})</span>' if p.get("nw") else "")
         cards.append(f'<li class="post" data-i="{i}" data-p="{p["p"]}" data-cat="{esc(p["cat"])}"><div class="row"><span class="vs {badge(p["s"])}" title="Post Viral Score">{p["s"]}</span>'
-                     f'<div class="body"><span class="pb {p["p"]}">{plat[p["p"]]}</span> <span class="muted">{esc(p["a"])} · {age_t(p["age"])}</span>'
+                     f'<div class="body"><span class="pb {p["p"]}">{plat[p["p"]]}</span> <span class="muted"><!--email_off-->{esc(p["a"])}<!--/email_off--> · {age_t(p["age"])}</span>'
                      f'<a class="t" href="{esc(p["u"])}" target="_blank" rel="noopener noreferrer">{esc(p["h"])}</a>'
+                     f'{nw_html}'
                      f'<span class="m">{eng} · ~{p["vel"]:,}/hour · {esc(cat)}</span>'
                      f'<div class="actions"><a class="x sm" href="{esc(p["u"])}" target="_blank" rel="noopener noreferrer">View original ↗</a>'
                      f'<button type="button" class="ghost sm dr">✍️ Draft a take / reply</button></div><div class="draftbox" hidden></div></div></div></li>')
@@ -652,12 +803,12 @@ def render(data, archive=None):
     rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc),
            "{{HUBNAV}}": HUBNAV, "{{TOPNAV}}": TOPNAV, "{{ALERTS}}": ""}
 
-    BUILD_ID = upd.strftime("%Y%m%d%H%M")
+    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "c"
 
     def fill(t):
         for a, b in rep.items():
             t = t.replace(a, b)
-        for a in ("/styles.css", "/templates.js", "/app.js", "/share.js", "/alerts.js"):
+        for a in ("/styles.css", "/templates.js", "/app.js", "/alerts.js"):
             t = t.replace(f'"{a}"', f'"{a}?v={BUILD_ID}"')
         return t
     tpl = fill(open("site/index.html").read())
@@ -677,6 +828,8 @@ def render(data, archive=None):
     for a, b in home.items():
         page = page.replace(a, b)
     page = page.replace("<!--ALERTS-->", page_alerts).replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
+    h0 = (data.get("home") or top)[0]
+    page = page.replace("<!--STORYSHARE-->", share_bar(h0["title"], f"{SITE_URL}/story/{h0['slug']}/"))
     open("dist/index.html", "w").write(page)
     sub = open("site/_industry.html").read()
     urls = [SITE_URL + "/", SITE_URL + "/biggest-movers/", SITE_URL + "/sources/"]
@@ -738,6 +891,7 @@ def render(data, archive=None):
             pg = pg.replace(a, b)
         pg = pg.replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
         os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
+        pg = pg.replace("<!--STORYSHARE-->", share_bar(st["title"], url))
         open(f"dist/story/{st['slug']}/index.html", "w").write(pg)
         if enriched(st):
             story_urls.append((url, st.get("seen", day)))

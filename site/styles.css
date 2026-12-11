@@ -89,3 +89,6 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 .pb{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:4px}.pb.bluesky{background:#1d4ed8;color:#fff}.pb.mastodon{background:#6d28d9;color:#fff}.pb.hn{background:#ea580c;color:#fff}
 .posts .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.x.sm,.ghost.sm{padding:4px 10px;font-size:13px}.draftbox{margin-top:6px}
 .otd-list li{display:block}.otd .yr{color:#fbbf24;margin-right:6px}.hooks{margin:8px 0 4px;display:grid;gap:6px}.hook{display:flex;gap:8px;align-items:flex-start;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#0f1730}.hook span{flex:1}
+.story-share{margin:10px 0 4px}.story-share .actions{margin-top:6px}.chan-label{margin-top:12px}.chan-label .muted{font-weight:400;text-transform:none;letter-spacing:0}
+.card-share{display:flex;gap:6px;flex-wrap:wrap;margin-left:52px}.card-share .x{padding:3px 10px;font-size:12px}
+@media(max-width:700px){.top-in{flex-wrap:wrap;height:auto;min-height:52px;padding:8px 0;gap:6px 12px}.top-in nav{flex-wrap:wrap;justify-content:flex-end}.brand{white-space:nowrap}}

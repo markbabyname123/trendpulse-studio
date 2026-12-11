@@ -135,7 +135,39 @@ function buildDrafts(story, indKey, variant) {
     { id: "fb", ch: "facebook", name: "📘 Facebook post", help: "Conversational hook, short paragraphs, a discussion question. Open in Facebook copies this draft so you can paste it in the post box.", text: lead(facebook) },
     { id: "nl", ch: "newsletter", name: "📰 Newsletter blurb", help: "Drop into your newsletter or Substack as-is.", text: st ? `📈 ${st}\n\n${newsletter}` : newsletter },
   ];
-  return base.concat(genDrafts({ story, t, h, m, n, st, s, c, ind, nw, reason, spread, why, seed }));
+  const all = base.concat(genDrafts({ story, t, h, m, n, st, s, c, ind, nw, reason, spread, why, seed }));
+  if (story.kind === "headline") return headlineDrafts(story, all, c, ind);
+  return all;
+}
+
+// Major-publisher news: every draft is anchored on the actual headline + publisher (factual headline only; the takes are ours).
+function headlineDrafts(story, all, c, ind) {
+  const h = story.title, pub = story.source, cov = (story.stat && story.stat.indexOf("Covered by") !== -1) ? story.stat.replace(/^📰 /, "") : "";
+  const others = (story.news || []).filter((x) => x.pub).map((x) => `${x.s}: "${x.h}"`);
+  const src = `Source: ${pub}`;
+  const H = {
+    hot: `📰 ${h}\n\nThat's the headline from ${pub}${cov ? ` (${cov})` : ""}.\n\nMy take: ${c.s[0]}\n\nAgree or disagree? 👇`,
+    thread: `1/ 📰 ${h}\n\nReported by ${pub}. Here's the breakdown 🧵\n\n2/ Why people are talking about it: ${c.s[0]}\n3/ What it means for ${c.aud}: ${c.s[1]}\n4/ What I'm watching next: ${c.w}`,
+    poll: `📰 ${h} (${pub})\n\nBig deal or overblown?\n\n🔥 Big deal\n🤷 Overblown\n👀 Too early to tell`,
+    insider: `If you work in ${ind}, this ${pub} headline matters today:\n\n"${h}"\n\n→ ${c.s[0]}\n→ ${c.s[1]}`,
+    alert: `🚨 ${h}\n\nVia ${pub}. If you only read one news story today, make it this one.`,
+    th: `📰 ${h}\n\nVia ${pub}.\n\nMy take: ${c.s[1]}\n\nWhat's your read? 👇`,
+    li: `📰 ${h}\n\n${pub} is reporting this${cov ? `, and ${cov.charAt(0).toLowerCase() + cov.slice(1)}` : ""}.\n\nWhy it matters if you work in ${ind}:\n\n1. ${c.s[0]}\n2. ${c.s[1]}\n3. ${c.s[2]}\n\nWhat I'm watching: ${c.w}\n\nHow is this landing with you and your team?`,
+    fb: `Did you see this? 👀\n\n📰 ${h}\n\nVia ${pub}.\n\nMy take: ${c.s[1]}\n\nWhat do you think? Drop a comment 👇`,
+    nl: `📰 ${h}\n\n${src}${others.length ? `\nAlso covered by: ${others.join("; ")}` : ""}\n\nWhy it matters: ${c.s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nRead it: ${story.url}`,
+    ct: `📰 ${h} (${pub})\n\nEveryone is going to react to this headline.\n\nI think the part most people will miss: ${c.s[1]}\n\nChange my mind 👇`,
+    xt: [`1/ 📰 ${h}\n\nVia ${pub}. Here's what's going on 🧵`, `2/ Why it's getting attention: ${c.s[0]}`, `3/ What it means for ${c.aud}: ${c.s[1]}`, `4/ What I'm watching next: ${c.w}`].join("\n\n---\n\n"),
+    sh: `[HOOK, 0-3s] ${h}\n\n[BODY, 3-35s] That's today's headline from ${pub}. ${c.s[0]}\n\n[TWIST, 35-40s] The part nobody is talking about: ${c.s[1]}\n\n[CTA, 40-45s] Big deal or overblown? Comment below and follow for today's biggest stories.`,
+    pq: `${h}\n\nWhere do you land?\n\nA) Big deal, it changes things\nB) Overblown, it'll fade this week\nC) Too early to tell\nD) First I'm hearing of it`,
+  };
+  const hooks = [`📰 ${h}\nHere's why it matters.`, `This ${pub} headline is everywhere today: ${h}`, `Stop scrolling: ${h}`, `Nobody's talking about what this means: ${h}`, `If you follow ${ind}, read this ${pub} headline.`];
+  const subj = [`📰 ${h}`, `Today's big story: ${h}`, `Why everyone's talking about this ${pub} headline`];
+  let hi = 0, si = 0;
+  return all.map((d) => {
+    if (d.ch === "hooks") return Object.assign({}, d, { text: hooks[hi++ % hooks.length] });
+    if (d.ch === "subjects") return Object.assign({}, d, { text: subj[si++ % subj.length] });
+    return H[d.id] ? Object.assign({}, d, { text: H[d.id] }) : d;
+  });
 }
 
 // Zero-AI content generator: deterministic templates for hooks, contrarian takes, X threads, short-video scripts, polls and subject lines.

@@ -39,7 +39,7 @@
   const OPEN = (txt) => [
     ["X", "https://x.com/intent/post?text=" + encodeURIComponent(txt)],
     ["Bluesky", "https://bsky.app/intent/compose?text=" + encodeURIComponent(txt)],
-    ["Threads", "https://www.threads.net/intent/post?text=" + encodeURIComponent(txt)],
+    ["Threads", "https://www.threads.com/intent/post?text=" + encodeURIComponent(txt)],
   ];
   const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   lis.forEach((li) => {
