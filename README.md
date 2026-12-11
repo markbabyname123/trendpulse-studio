@@ -62,7 +62,7 @@ Scores decay with story age (full score for the first day, then -4 per day, capp
 published snapshot get +4 (stories that were already shown get -2), so multi-day trends can't stay pinned at the top and each refresh visibly rotates the list.
 
 ## Phase 2 (Dec 10, 2026)
-- `/viral-posts/`: high-engagement public posts from Bluesky (What's Hot), Mastodon (trending statuses) and Hacker News (Algolia front page). Short excerpts + counts only, links to originals, client-side filters and a template "Draft a take / reply" generator (`site/posts.js`).
+- (removed) `/viral-posts/`: high-engagement public posts from Bluesky (What's Hot), Mastodon (trending statuses) and Hacker News (Algolia front page). Short excerpts + counts only, links to originals, client-side filters and a template "Draft a take / reply" generator (`site/posts.js`).
 - New sources: OpenAlex new research (CC0), SEC EDGAR major 8-K events (listed companies, items 1.03/2.01/5.01, 1.01 for the largest ~500). Federal Register, Treasury Debt to the Penny and SEC S-1 were already in.
 - Hubs (`phase2.HUBS`): /breaking-trends/, /about-to-go-viral/, /on-this-day/ (Wikimedia Feed API, CC BY-SA text, attributed), /scientific-discoveries/, /trending-apps/, /trending-podcasts/, /trending-ai-tools/, /trending-startups/, /viral-business-stories/, /technology-trends/. A hub is `index, follow` and in the sitemap only with >= 3 live entries.
 - Alerts: RSS at /feed.xml, /feeds/daily.xml and /feeds/<topic>-<70|80>.xml; the alerts box saves preferences in the browser (`site/alerts.js`). No email sender is wired (the shared site-alerts-hub Worker also serves other sites).

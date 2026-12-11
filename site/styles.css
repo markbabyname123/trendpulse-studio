@@ -92,3 +92,24 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 .story-share{margin:10px 0 4px}.story-share .actions{margin-top:6px}.chan-label{margin-top:12px}.chan-label .muted{font-weight:400;text-transform:none;letter-spacing:0}
 .card-share{display:flex;gap:6px;flex-wrap:wrap;margin-left:52px}.card-share .x{padding:3px 10px;font-size:12px}
 @media(max-width:700px){.top-in{flex-wrap:wrap;height:auto;min-height:52px;padding:8px 0;gap:6px 12px}.top-in nav{flex-wrap:wrap;justify-content:flex-end}.brand{white-space:nowrap}}
+/* ---- simplified story panel ---- */
+.picked .pk-title{display:block;font-size:17px;line-height:1.3;margin:2px 0 4px}
+.picked .pk-meta{display:block;font-size:13px;color:var(--muted)}
+.pk-utils{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;margin-top:6px}
+.pk-utils .sep{color:var(--muted)}
+.pk-utils a,.lnk{background:none;border:0;padding:0;color:var(--acc);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none}
+.pk-utils a:hover,.lnk:hover{text-decoration:underline}
+.chan.strip{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:12px 0 6px;padding:2px 0 6px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.chan.strip button{flex:0 0 auto;white-space:nowrap;border-radius:999px;padding:5px 12px;font-size:13px;background:transparent;color:var(--muted);border:1px solid var(--line)}
+.chan.strip button.on{background:var(--acc);color:#06111a;border-color:var(--acc);font-weight:700}
+.opts{margin:4px 0 6px;font-size:12px}
+.opts .sm{padding:3px 10px;font-size:12px}
+.draft .actions{margin-top:8px;align-items:center}
+.draft .actions .cp{padding:5px 12px;font-size:13px}
+.draft .actions a.op{padding:4px 11px;font-size:13px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:999px;font-weight:600}
+.draft .actions a.op:hover{border-color:var(--acc);color:var(--acc)}
+.draft .actions .lnk.sv{margin-left:auto;color:var(--muted)}
+.saved .actions a.op{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:999px}
+.label:empty{display:none}
+.chan.strip button{width:auto;min-width:0}
+@media(max-width:480px){.chan.strip{display:flex;grid-template-columns:none}.chan.strip button{width:auto}}

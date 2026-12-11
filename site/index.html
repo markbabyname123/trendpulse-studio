@@ -24,7 +24,7 @@
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><span class="pulse"></span>TrendPulse <b>Studio</b></a>
-    <nav><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/viral-posts/">🔥 Viral Posts</a><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
+    <nav><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a><button id="savedBtn" class="ghost" type="button">Saved <span id="savedCount">0</span></button></nav>
   </div>
 </header>
 
@@ -45,14 +45,9 @@
     <div class="card">
       <div class="label">Selected story</div>
       <div id="picked" class="picked">Pick any story to generate posts.</div>
-      <!--STORYSHARE-->
-      <div class="label chan-label">Choose a draft style <span class="muted">(these tabs only change the draft text below; use the share links to open a social network)</span></div>
-      <div class="chan" id="chan"><button type="button" data-ch="x" class="on">X posts</button><button type="button" data-ch="threads">Threads</button><button type="button" data-ch="linkedin">LinkedIn</button><button type="button" data-ch="facebook">Facebook</button><button type="button" data-ch="newsletter">Newsletter</button></div>
-      <div class="label gen-label">Content generator</div>
-      <div class="chan gen" id="gen"><button type="button" data-ch="hooks">Viral Hooks</button><button type="button" data-ch="contrarian">Contrarian Take</button><button type="button" data-ch="xthread">X Thread</button><button type="button" data-ch="shorts">Shorts / TikTok Script</button><button type="button" data-ch="poll">Poll Question</button><button type="button" data-ch="subjects">Subject Lines</button></div>
-      <div class="opts"><label class="chk"><input type="checkbox" id="addLink" checked> add source link</label><button id="remix" type="button" class="ghost sm">🎲 Remix hooks</button></div>
+      <div class="chan strip" id="chan" role="tablist" aria-label="Draft format"><button type="button" data-ch="x" class="on">X</button><button type="button" data-ch="threads">Threads</button><button type="button" data-ch="linkedin">LinkedIn</button><button type="button" data-ch="facebook">Facebook</button><button type="button" data-ch="newsletter">Newsletter</button><button type="button" data-ch="hooks">Hooks</button><button type="button" data-ch="xthread">Thread</button><button type="button" data-ch="shorts">Shorts</button><button type="button" data-ch="poll">Poll</button><button type="button" data-ch="contrarian">Contrarian</button><button type="button" data-ch="subjects">Subjects</button></div>
+      <div class="opts"><label class="chk"><input type="checkbox" id="addLink" checked> add source link</label><button id="remix" type="button" class="ghost sm">↻ Remix</button></div>
       <div id="drafts"></div>
-      <div class="actions cpp-row"><button type="button" class="ghost" id="copyPostStats">Copy Post</button></div>
       <p class="fine">Drafts are written by TrendPulse Studio, not copied from the source. Read the source before posting and add your own view. Open in X uses X's own composer; nothing is posted from this site.</p>
     </div>
   </aside>

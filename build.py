@@ -305,11 +305,7 @@ def main():
             c["mv"] = {k: v for k, v in mv.items() if k in ("txt", "long", "d", "from", "span", "new", "peak", "peaktxt")}
         c["stat"] = stat_line(c)
     MEM["hist"], MEM["cache"] = hist, cache
-    try:  # Phase 2 layers: viral public posts + On This Day (never fail the build over them)
-        MEM["posts"], MEM["post_status"] = P.viral_posts()
-    except Exception as e:
-        print("viral posts failed:", repr(e)[:160])
-        MEM["posts"], MEM["post_status"] = [], {}
+    # Phase 2 layers: On This Day (never fail the build over it)
     try:
         MEM["otd"] = P.on_this_day()
     except Exception as e:
@@ -415,20 +411,6 @@ def curate_home(pool, limit=40):
                 c["stat"] = " · ".join(bits)
     return home[:limit]
 
-
-
-def share_bar(title, url, label="Share this story"):
-    """Native share links (real <a href> with target=_blank): work before any JS runs and are never popup-blocked."""
-    q = urllib.parse.quote
-    text = f"{title}\n\n{url}"
-    links = [("X", "xx", "https://x.com/intent/post?text=" + q(text)),
-             ("Threads", "th", "https://www.threads.com/intent/post?text=" + q(text)),
-             ("Bluesky", "bs", "https://bsky.app/intent/compose?text=" + q(text)),
-             ("LinkedIn", "li", "https://www.linkedin.com/sharing/share-offsite/?url=" + q(url)),
-             ("Facebook", "fb", "https://www.facebook.com/sharer/sharer.php?u=" + q(url))]
-    return (f'<div class="story-share" id="storyShare"><span class="label">{esc(label)}</span><div class="actions">' +
-            "".join(f'<a class="x sm op {c}" href="{esc(u)}" target="_blank" rel="noopener noreferrer">{n}</a>' for n, c, u in links) +
-            "</div></div>")
 
 
 def share_row(text, label_prefix="Share on"):
@@ -620,9 +602,9 @@ def movers_page(data, allitems, fill, upd_txt):
 
 
 # ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
-HUBNAV = ('<a href="/biggest-movers/">📈 Biggest Movers</a><a href="/viral-posts/">🔥 Viral Posts</a>' +
+HUBNAV = ('<a href="/biggest-movers/">📈 Biggest Movers</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS))
-TOPNAV = '<a href="/">Open the studio</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/viral-posts/">🔥 Viral Posts</a><a href="/sources/">Sources</a>'
+TOPNAV = '<a href="/">Open the studio</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
@@ -659,7 +641,7 @@ def write_page(fill, path, title, desc, h1, intro, body, robots, footnote="", sc
 
 
 def phase2_pages(data, allitems, fill, upd):
-    """Discovery hubs, /viral-posts/, /on-this-day/, RSS feeds. Returns the URLs that are indexable (>= 3 live entries)."""
+    """Discovery hubs, /on-this-day/, RSS feeds. Returns the URLs that are indexable (>= 3 live entries)."""
     items = list(allitems.values())
     ind_lab = {i["key"]: (i["emoji"] + " " + i["label"]) for i in data["industries"]}
     upd_txt = upd.strftime("%b %d, %Y %H:%M UTC")
@@ -712,50 +694,6 @@ def phase2_pages(data, allitems, fill, upd):
         write_page(fill, key, title, desc, label, intro_t, body, "index, follow" if idx else "noindex, follow", foot, scripts if key == "on-this-day" else "")
         if idx:
             out.append(f"{SITE_URL}/{key}/")
-    # ---- /viral-posts/
-    posts = MEM.get("posts") or []
-    plat = {"bluesky": "Bluesky", "mastodon": "Mastodon", "hn": "Hacker News"}
-    eng_lab = {"bluesky": ("likes", "reposts", "replies"), "mastodon": ("favorites", "boosts", "replies"), "hn": ("points", "", "comments")}
-
-    def age_t(h):
-        return f"{int(h * 60)}m ago" if h < 1 else f"{int(h)}h ago" if h < 48 else f"{int(h / 24)}d ago"
-    cards = []
-    for i, p in enumerate(posts):
-        e, lab = p["e"], eng_lab[p["p"]]
-        eng = f'{e["likes"]:,} {lab[0]}' + (f' · {e["reposts"]:,} {lab[1]}' if lab[1] else "") + f' · {e["replies"]:,} {lab[2]}'
-        cat = ind_lab.get(p["cat"], "🌐 General")
-        nw_html = (f'<span class="m nw">📰 In the news: <a href="{esc(p["nw"]["u"])}" target="_blank" rel="noopener noreferrer">{esc(p["nw"]["h"])}</a> ({esc(p["nw"]["s"])})</span>' if p.get("nw") else "")
-        cards.append(f'<li class="post" data-i="{i}" data-p="{p["p"]}" data-cat="{esc(p["cat"])}"><div class="row"><span class="vs {badge(p["s"])}" title="Post Viral Score">{p["s"]}</span>'
-                     f'<div class="body"><span class="pb {p["p"]}">{plat[p["p"]]}</span> <span class="muted"><!--email_off-->{esc(p["a"])}<!--/email_off--> · {age_t(p["age"])}</span>'
-                     f'<a class="t" href="{esc(p["u"])}" target="_blank" rel="noopener noreferrer">{esc(p["h"])}</a>'
-                     f'{nw_html}'
-                     f'<span class="m">{eng} · ~{p["vel"]:,}/hour · {esc(cat)}</span>'
-                     f'<div class="actions"><a class="x sm" href="{esc(p["u"])}" target="_blank" rel="noopener noreferrer">View original ↗</a>'
-                     f'<button type="button" class="ghost sm dr">✍️ Draft a take / reply</button></div><div class="draftbox" hidden></div></div></div></li>')
-    cats = sorted({p["cat"] for p in posts}, key=lambda k: ind_lab.get(k, "~"))
-    filt = ('<div class="pf"><div class="tabs" id="pfPlat"><button type="button" class="on" data-v="all">All</button><button type="button" data-v="bluesky">Bluesky</button>'
-            '<button type="button" data-v="mastodon">Mastodon</button><button type="button" data-v="hn">Hacker News</button></div>'
-            '<select id="pfCat" aria-label="Topic"><option value="all">All topics</option>' + "".join(f'<option value="{esc(k)}">{esc(ind_lab.get(k, "🌐 General"))}</option>' for k in cats) +
-            '</select><select id="pfSort" aria-label="Sort"><option value="score">Most viral</option><option value="eng">Most engagement</option><option value="vel">Fastest (per hour)</option><option value="new">Newest</option></select>'
-            '<span class="muted" id="pfCount"></span></div>')
-    pdata = [{k: p[k] for k in ("p", "u", "a", "h", "e", "eng", "vel", "age", "cat", "s")} for p in posts]
-    body = filt + f'<ol class="trend-list static posts" id="postList">{"".join(cards)}</ol>' + \
-        '<script id="posts-data" type="application/json">' + json.dumps({"posts": pdata, "cats": ind_lab}, separators=(",", ":")).replace("</", "<\\/") + "</script>"
-    st = MEM.get("post_status") or {}
-    intro_t = (f"The highest-engagement public posts right now on Bluesky, Mastodon and Hacker News ({len(posts)} posts: "
-               f"{sum(1 for p in posts if p['p'] == 'bluesky')} Bluesky, {sum(1 for p in posts if p['p'] == 'mastodon')} Mastodon, {sum(1 for p in posts if p['p'] == 'hn')} Hacker News). "
-               "We show a short excerpt and the engagement counts only; open the original to read the full post. Use “Draft a take / reply” to write your own original response.")
-    foot = ('<p class="muted">Posts remain the work of their authors and are not republished here; excerpts are capped and every card links to the original. '
-            'Bluesky: public AppView "What\'s Hot" feed. Mastodon: public trending statuses from mastodon.social, mstdn.social, mastodon.online, mas.to and techhub.social. '
-            'Hacker News: front page via the public HN Search API. Post Viral Score blends total engagement and engagement per hour.</p>')
-    idx = len(posts) >= P.HUB_MIN
-    counts["viral-posts"] = len(posts)
-    write_page(fill, "viral-posts", "Viral Social Posts Right Now: Bluesky, Mastodon & Hacker News | TrendPulse Studio",
-               "The most-engaged public posts right now on Bluesky, Mastodon and Hacker News, with likes, reposts and replies per hour, filters and a one-click draft-a-take generator.",
-               "🔥 Viral Posts Right Now", intro_t, body, "index, follow" if idx else "noindex, follow", foot,
-               f'<script src="/posts.js?v={upd.strftime("%Y%m%d%H%M")}"></script>')
-    if idx:
-        out.append(f"{SITE_URL}/viral-posts/")
     # ---- RSS: all stories, daily digest, per topic x minimum score
     live = sorted(items, key=lambda x: -x["score"])
     open("dist/feed.xml", "w").write(P.rss("TrendPulse Studio: most viral stories right now", f"{SITE_URL}/feed.xml",
@@ -803,7 +741,7 @@ def render(data, archive=None):
     rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc),
            "{{HUBNAV}}": HUBNAV, "{{TOPNAV}}": TOPNAV, "{{ALERTS}}": ""}
 
-    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "c"
+    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "d"
 
     def fill(t):
         for a, b in rep.items():
@@ -829,7 +767,6 @@ def render(data, archive=None):
         page = page.replace(a, b)
     page = page.replace("<!--ALERTS-->", page_alerts).replace("{{HERO}}", home_hero).replace("{{SEO_LISTS}}", seo).replace("{{DATA}}", ds(data))
     h0 = (data.get("home") or top)[0]
-    page = page.replace("<!--STORYSHARE-->", share_bar(h0["title"], f"{SITE_URL}/story/{h0['slug']}/"))
     open("dist/index.html", "w").write(page)
     sub = open("site/_industry.html").read()
     urls = [SITE_URL + "/", SITE_URL + "/biggest-movers/", SITE_URL + "/sources/"]
@@ -891,7 +828,6 @@ def render(data, archive=None):
             pg = pg.replace(a, b)
         pg = pg.replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
         os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
-        pg = pg.replace("<!--STORYSHARE-->", share_bar(st["title"], url))
         open(f"dist/story/{st['slug']}/index.html", "w").write(pg)
         if enriched(st):
             story_urls.append((url, st.get("seen", day)))

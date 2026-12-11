@@ -18,12 +18,11 @@ for i in d["industries"]:
 check(len(d["industries"]) == 22, "22 industries")
 home = open("dist/index.html").read()
 check('content="index, follow"' in home and "/biggest-movers/" in home, "home is indexable and links to /biggest-movers/")
-check('id="gen"' in home and all(f'data-ch="{c}"' in home for c in ("threads", "hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "Threads + 6 generator tabs present")
+check(all(f'data-ch="{c}"' in home for c in ("threads", "hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "Threads + 6 generator tabs present")
 check("share.js" not in home and not os.path.exists("dist/share.js") and 'id="shareTools"' not in home, "share-card PNG UI (share.js) removed")
-check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}c"', home) is not None, "app.js cache-busted with new version suffix")
+check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}d"', home) is not None, "app.js cache-busted with new version suffix")
 check(not any("Download Share Card" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.html", recursive=True)), "no Download Share Card button anywhere")
-check('id="copyPostStats">Copy Post<' in home and "Copy post with stats" not in home, "'Copy Post' button present (renamed from Copy post with stats)")
-check('id="storyShare"' in home and home.count('id="storyShare"') == 1, "native story share bar on /")
+check('id="copyPostStats"' in open("dist/app.js").read() and "Copy post with stats" not in home and "Copy post with stats" not in open("dist/app.js").read(), "'Copy Post' control present (in the compact story header)")
 mv = open("dist/biggest-movers/index.html").read()
 check("<h2>" in mv and mv.count("<li>") >= 10 and 'content="index, follow"' in mv, f"/biggest-movers/ has sections ({mv.count('<li>')} entries)")
 check(not os.path.exists("dist/_movers.html") and not os.path.exists("dist/_industry.html"), "templates removed from dist")
@@ -49,8 +48,7 @@ for p in pages:
             bad.append("indexable but not in sitemap: " + url)
         if not rich:
             bad.append("indexable without context: " + url)
-    if 'id="storyShare"' not in t or 'target="_blank" rel="noopener noreferrer">X</a>' not in t:
-        bad.append("no native story share bar: " + url)
+    pass
 check(not bad, f"story SEO hygiene ({n_idx} index, {n_no} noindex, {n_sp} sparklines, {n_wd} quick facts)" + ("" if not bad else ": " + "; ".join(bad[:5])))
 check(n_sp >= 5 and n_wd >= 5, "at least 5 story pages with sparkline and with quick facts")
 h = json.load(open("dist/data/rank_history.json"))
@@ -59,22 +57,27 @@ check(all(it.get("sb") and len(it["sb"]) == 5 for it in items.values() if it.get
 # ---- Phase 2: hubs, viral posts, feeds, alerts box
 import xml.etree.ElementTree as ET
 hubs = ["breaking-trends", "about-to-go-viral", "on-this-day", "scientific-discoveries", "trending-apps", "trending-podcasts",
-        "trending-ai-tools", "trending-startups", "viral-business-stories", "technology-trends", "viral-posts"]
+        "trending-ai-tools", "trending-startups", "viral-business-stories", "technology-trends"]
 hbad = []
 for h in hubs:
     f = f"dist/{h}/index.html"
     if not os.path.exists(f):
         hbad.append("missing " + h); continue
     t = open(f).read()
-    n = t.count('<li class="post"') if h == "viral-posts" else t.count('<li class="otd"') if h == "on-this-day" else len(set(re.findall(r'<li><span class="vs[^"]*">\d+</span> <a class="t" href="(/story/[^"]+)"', t)))
+    n = t.count('<li class="otd"') if h == "on-this-day" else len(set(re.findall(r'<li><span class="vs[^"]*">\d+</span> <a class="t" href="(/story/[^"]+)"', t)))
     idx = 'content="index, follow"' in t
     url = f"https://viralpostideas.com/{h}/"
     if idx != (n >= 3): hbad.append(f"{h}: {n} entries but robots index={idx}")
     if idx != (url in locs): hbad.append(f"{h}: sitemap mismatch")
     print(f"     hub {h}: {n} entries, {'index' if idx else 'noindex'}")
 check(not hbad, "hub pages: indexable only with >= 3 live entries and sitemap matches" + ("" if not hbad else ": " + "; ".join(hbad)))
-vp = open("dist/viral-posts/index.html").read()
-check('id="pfPlat"' in vp and 'id="posts-data"' in vp and "/posts.js?v=" in vp and 'rel="noopener noreferrer"' in vp, "viral posts page has filters, data, generator script and safe outbound links")
+vp_refs = [f for f in glob.glob("dist/**/*.html", recursive=True) if "viral-posts" in open(f, errors="ignore").read()]
+check(not os.path.exists("dist/viral-posts") and not os.path.exists("dist/posts.js") and "viral-posts" not in open("dist/sitemap.xml").read() and not vp_refs,
+      "Viral Posts section removed: no /viral-posts/ page, no posts.js, not in sitemap, no internal links" + (f" (linked from {vp_refs[:3]})" if vp_refs else ""))
+check(home.count('class="chan strip"') == 1 and 'id="gen"' not in home and "Choose a draft style" not in home and "Content generator" not in home
+      and all(f'data-ch="{c}"' in home for c in ("x", "threads", "linkedin", "facebook", "newsletter", "hooks", "xthread", "shorts", "poll", "contrarian", "subjects")),
+      "single compact format strip with all 11 draft formats")
+check('id="storyShare"' not in home and "card-share" not in open("dist/app.js").read(), "no duplicate share-button wall above the drafts")
 for fx in ["dist/feed.xml", "dist/feeds/daily.xml"] + [f"dist/feeds/{k}-{m}.xml" for k in ("business", "ai", "apps", "science", "finance") for m in (70, 80)]:
     try:
         r = ET.parse(fx).getroot()
