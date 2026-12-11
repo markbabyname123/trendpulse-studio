@@ -191,7 +191,8 @@ def main():
             c["news"] = news
             results.setdefault(gt_name, []).append(c)
     S.attach_publisher_news(results.get("Wikipedia breakout spikes", []))
-    allc = [c for name, _ in S.SOURCES for c in results.get(name, [])]
+    allc = [c for name, _ in S.SOURCES for c in results.get(name, []) if not S.dropped(c)]
+    allc = [c for c in allc if not re.search(r"https?://([^/]*\.)?(github\.com|news\.ycombinator\.com|arxiv\.org|biorxiv\.org|npmjs\.com|pypi\.org)", c.get("url") or "")]
     E.cross_source(allc)                      # "Confirmed across N sources"
     for c in allc:                            # Weighted Acceleration Viral Score (30/25/20/15/10)
         E.compose(c, prev_ids)
@@ -264,7 +265,7 @@ def main():
         for k in c["sec"]:
             if len(buckets[k]) < 6 and c not in buckets[k] and sum(src_of(x) == src_of(c) for x in buckets[k]) < 2:
                 buckets[k].append(c)
-    for k in I.KEYS:  # still thin: this week's most-upvoted matching Hacker News stories
+    for k in []:  # Hacker News fill removed: developer-sourced content is dropped
         strong = lambda: sum(1 for x in buckets[k] if x["score"] >= 55)
         if strong() < 5:
             for c in S.hn_search(k, I.FILL[k], I.RX[k]):
@@ -317,7 +318,7 @@ def main():
         state = "live"
         if len(items) < 3 and prev.get(key):
             have = {i["id"] for i in items}
-            items += [p for p in prev[key] if p["id"] not in have][: 6 - len(items)]
+            items += [p for p in prev[key] if p["id"] not in have and not S.dropped(p)][: 6 - len(items)]
             state = "topped up from last update"
         for c in items:
             c.setdefault("ind", c.get("inds", [key])[0])
@@ -325,6 +326,7 @@ def main():
         print(f"{key:28s} {len(items):2d}  {state}")
     home = curate_home(pool)
     archive = seed_archive(prev_archive())
+    archive = {k: a for k, a in archive.items() if not S.dropped(a)}   # old GitHub / dev / academic / filing permalinks are retired
     assign_slugs(out_ind, archive, home)
     empty = [i["key"] for i in out_ind if not i["items"]]
     if empty or live < MIN_SOURCES:
@@ -416,7 +418,7 @@ def curate_home(pool, limit=40):
 def share_row(text, label_prefix="Share on"):
     """Compact native share links for a ready-to-post hook (hub pages)."""
     q = urllib.parse.quote
-    links = [("X", "https://x.com/intent/post?text=" + q(text)), ("Threads", "https://www.threads.com/intent/post?text=" + q(text)),
+    links = [("X", "https://x.com/intent/post?text=" + q(text)),
              ("Bluesky", "https://bsky.app/intent/compose?text=" + q(text))]
     return "".join(f'<a class="x sm op" href="{esc(u)}" target="_blank" rel="noopener noreferrer">{label_prefix} {n}</a>' for n, u in links)
 
@@ -653,7 +655,7 @@ def phase2_pages(data, allitems, fill, upd):
             evs = otd.get("events", [])
             body = "".join(
                 f'<li class="otd"><b class="yr">{ev["year"]}</b> <span>{esc(ev["text"])}</span> <a href="{esc(ev["url"])}" rel="noopener" target="_blank">Wikipedia ↗</a>'
-                f'<div class="hooks">' + "".join(f'<div class="hook"><span>{esc(h)}</span><button type="button" class="ghost sm" data-copy="{esc(h)}">Copy</button>{share_row(h)}</div>' for h in P.otd_hooks(ev, otd["date"])) +
+                f'<div class="hooks">' + "".join(f'<div class="hook"><span>{esc(h)}</span><button type="button" class="ghost sm" data-copy="{esc(h + chr(10) + chr(10) + SITE_URL + "/on-this-day/")}">Copy</button>{share_row(h + chr(10) + chr(10) + SITE_URL + "/on-this-day/")}</div>' for h in P.otd_hooks(ev, otd["date"])) +
                 "</div></li>" for ev in evs)
             body = f'<ol class="trend-list static otd-list">{body}</ol>' if evs else "<p>No events loaded this refresh. Check back soon.</p>"
             n = len(evs)
@@ -741,7 +743,7 @@ def render(data, archive=None):
     rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc),
            "{{HUBNAV}}": HUBNAV, "{{TOPNAV}}": TOPNAV, "{{ALERTS}}": ""}
 
-    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "d"
+    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "f"
 
     def fill(t):
         for a, b in rep.items():
@@ -757,7 +759,7 @@ def render(data, archive=None):
                  f'  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n'
                  f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n</section>')
     home = {"{{TITLE}}": "TrendPulse Studio: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts",
-            "{{DESC}}": "Live breakout trends from Google Trends, Wikipedia, Bluesky, Hacker News, GitHub, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.",
+            "{{DESC}}": "Live mainstream news and breakout trends from major publishers, Google Trends, Wikipedia, Bluesky, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.",
             "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "TrendPulse Studio: what's going viral right now",
             "{{OGDESC}}": "Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.", "{{OGTYPE}}": "website",
             "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": ""}

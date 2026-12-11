@@ -105,7 +105,7 @@ function buildDrafts(story, indKey, variant) {
     ? fit([`🚨 Heads up: ${h}`, `?${n}`, `Share this with someone who needs to see it today.`])
     : fit([h, `?${spread}`, `If you only read one ${ind} story today, make it this one.`]);
   const linkedin = `${t} is everywhere right now (${m}).${nw ? `\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${reason}.` : ""}\n\nMost takes I'm seeing stop at the headline. Here's the part that actually matters if you work in ${ind}:\n\n1. ${s[0]}\n2. ${s[1]}\n3. ${s[2]}\n\nMy read: the next thing to watch is ${c.w}\n\nCurious how others in ${ind} are thinking about this. Where do you land?\n\n${tags}`;
-  const newsletter = `${nw ? t + " is trending on " + plat : h}\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${n}${nw ? "" : " "}${nw ? "" : why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source} (${story.url})`;
+  const newsletter = `${nw ? t + " is trending on " + plat : h}\n\n${lw === "Why" ? "Why it's trending" : "Latest news"}: ${n}${nw ? "" : " "}${nw ? "" : why}\n\nWhy it matters: ${s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nSource: ${story.source}\nMore: ${story.slug ? "https://viralpostideas.com/story/" + story.slug + "/" : "https://viralpostideas.com/"}`;
 
   const facebook = nw ? _pick([
     `${t} is blowing up on ${plat} right now (${m}). 👀\n\n${lw}: ${reason}\n\nHere's what I think a lot of people are missing: ${s[0]}\n\nWhat do you think? Is this a big deal or overhyped? Drop a comment 👇`,
@@ -154,7 +154,7 @@ function headlineDrafts(story, all, c, ind) {
     th: `📰 ${h}\n\nVia ${pub}.\n\nMy take: ${c.s[1]}\n\nWhat's your read? 👇`,
     li: `📰 ${h}\n\n${pub} is reporting this${cov ? `, and ${cov.charAt(0).toLowerCase() + cov.slice(1)}` : ""}.\n\nWhy it matters if you work in ${ind}:\n\n1. ${c.s[0]}\n2. ${c.s[1]}\n3. ${c.s[2]}\n\nWhat I'm watching: ${c.w}\n\nHow is this landing with you and your team?`,
     fb: `Did you see this? 👀\n\n📰 ${h}\n\nVia ${pub}.\n\nMy take: ${c.s[1]}\n\nWhat do you think? Drop a comment 👇`,
-    nl: `📰 ${h}\n\n${src}${others.length ? `\nAlso covered by: ${others.join("; ")}` : ""}\n\nWhy it matters: ${c.s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nRead it: ${story.url}`,
+    nl: `📰 ${h}\n\n${src}${others.length ? `\nAlso covered by: ${others.join("; ")}` : ""}\n\nWhy it matters: ${c.s[0]}\n\nWhat to watch: ${c.w.charAt(0).toUpperCase() + c.w.slice(1)}\n\nRead more: ${story.slug ? "https://viralpostideas.com/story/" + story.slug + "/" : "https://viralpostideas.com/"}`,
     ct: `📰 ${h} (${pub})\n\nEveryone is going to react to this headline.\n\nI think the part most people will miss: ${c.s[1]}\n\nChange my mind 👇`,
     xt: [`1/ 📰 ${h}\n\nVia ${pub}. Here's what's going on 🧵`, `2/ Why it's getting attention: ${c.s[0]}`, `3/ What it means for ${c.aud}: ${c.s[1]}`, `4/ What I'm watching next: ${c.w}`].join("\n\n---\n\n"),
     sh: `[HOOK, 0-3s] ${h}\n\n[BODY, 3-35s] That's today's headline from ${pub}. ${c.s[0]}\n\n[TWIST, 35-40s] The part nobody is talking about: ${c.s[1]}\n\n[CTA, 40-45s] Big deal or overblown? Comment below and follow for today's biggest stories.`,

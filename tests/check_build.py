@@ -18,9 +18,9 @@ for i in d["industries"]:
 check(len(d["industries"]) == 22, "22 industries")
 home = open("dist/index.html").read()
 check('content="index, follow"' in home and "/biggest-movers/" in home, "home is indexable and links to /biggest-movers/")
-check(all(f'data-ch="{c}"' in home for c in ("threads", "hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "Threads + 6 generator tabs present")
+check(all(f'data-ch="{c}"' in home for c in ("hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "generator tabs present")
 check("share.js" not in home and not os.path.exists("dist/share.js") and 'id="shareTools"' not in home, "share-card PNG UI (share.js) removed")
-check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}d"', home) is not None, "app.js cache-busted with new version suffix")
+check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}f"', home) is not None, "app.js cache-busted with new version suffix")
 check(not any("Download Share Card" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.html", recursive=True)), "no Download Share Card button anywhere")
 check('id="copyPostStats"' in open("dist/app.js").read() and "Copy post with stats" not in home and "Copy post with stats" not in open("dist/app.js").read(), "'Copy Post' control present (in the compact story header)")
 mv = open("dist/biggest-movers/index.html").read()
@@ -75,8 +75,11 @@ vp_refs = [f for f in glob.glob("dist/**/*.html", recursive=True) if "viral-post
 check(not os.path.exists("dist/viral-posts") and not os.path.exists("dist/posts.js") and "viral-posts" not in open("dist/sitemap.xml").read() and not vp_refs,
       "Viral Posts section removed: no /viral-posts/ page, no posts.js, not in sitemap, no internal links" + (f" (linked from {vp_refs[:3]})" if vp_refs else ""))
 check(home.count('class="chan strip"') == 1 and 'id="gen"' not in home and "Choose a draft style" not in home and "Content generator" not in home
-      and all(f'data-ch="{c}"' in home for c in ("x", "threads", "linkedin", "facebook", "newsletter", "hooks", "xthread", "shorts", "poll", "contrarian", "subjects")),
-      "single compact format strip with all 11 draft formats")
+      and all(f'data-ch="{c}"' in home for c in ("x", "linkedin", "facebook", "newsletter", "hooks", "xthread", "shorts", "poll", "contrarian", "subjects")),
+      "single compact format strip with all 10 draft formats")
+import glob as _g
+_thr = [f for f in _g.glob("dist/**/*.html", recursive=True) + ["dist/app.js"] if "threads.com/intent" in open(f, errors="ignore").read() or "threads.net/intent" in open(f, errors="ignore").read() or "Share on Threads" in open(f, errors="ignore").read()]
+check(not _thr and 'data-ch="threads"' not in home, "no Threads share links or Threads tab anywhere" + (f" (found in {_thr[:3]})" if _thr else ""))
 check('id="storyShare"' not in home and "card-share" not in open("dist/app.js").read(), "no duplicate share-button wall above the drafts")
 for fx in ["dist/feed.xml", "dist/feeds/daily.xml"] + [f"dist/feeds/{k}-{m}.xml" for k in ("business", "ai", "apps", "science", "finance") for m in (70, 80)]:
     try:
@@ -98,4 +101,29 @@ for f in glob.glob("dist/**/*.*", recursive=True):
         if re.search(r'polymarket\.com|"source":\s*"polymarket|"kind":\s*"odds"', t):
             built_hit.append(f)
 check(not src_hit and not built_hit, "no Polymarket source, code or API" + (f" (found in {src_hit + built_hit})" if src_hit or built_hit else ""))
+
+# --- Threads removed + every share/copy links back to viralpostideas.com + no GitHub / dev / academic / filing sources ---
+import glob as _g2, json as _j
+_app = open("dist/app.js").read()
+check("threads.com/intent" not in _app and 'data-ch="threads"' not in _app, "app.js has no Threads share or Threads format")
+check("add viralpostideas.com link" in home and "add source link" not in home, "link checkbox relabelled 'add viralpostideas.com link'")
+check('const SITE = "https://viralpostideas.com"' in _app and "story.url" not in _app.split("function drafts()")[1].split("const list = buildDrafts")[1], "drafts append our own story link, not the publisher URL")
+check("story.url" not in open("dist/templates.js").read(), "newsletter drafts do not embed the publisher URL")
+_otd = open("dist/on-this-day/index.html").read() if os.path.exists("dist/on-this-day/index.html") else ""
+import urllib.parse as _up
+_otd_links = re.findall(r'href="(https://(?:x\.com/intent|bsky\.app/intent)[^"]*)"', _otd)
+check(bool(_otd_links) and all("viralpostideas.com/on-this-day/" in _up.unquote(h) for h in _otd_links), f"/on-this-day/ share links carry viralpostideas.com/on-this-day/ ({len(_otd_links)} links)")
+_d = _j.load(open("dist/data/trends.json"))
+_DROP = ("GitHub", "Hacker News", "arXiv", "OpenAlex", "bioRxiv", "PubMed", "Federal Register", "SEC EDGAR", "Apple Books", "npm", "PyPI", "CoinGecko", "CoinPaprika", "CISA", "U.S. Treasury")
+_items = [it for i in _d["industries"] for it in i["items"]] + _d["home"]
+_bad = sorted({it["source"] for it in _items if it["source"].split(" · ")[0].startswith(_DROP)})
+check(not _bad, "no GitHub / Hacker News / academic / filing / crypto-bot sources in feed, tabs or homepage" + (f" (found {_bad})" if _bad else ""))
+_mv = open("dist/biggest-movers/index.html").read()
+check(not re.search(r'href="https?://([^/"]*\.)?(github\.com|news\.ycombinator\.com|arxiv\.org|coingecko\.com|federalregister\.gov|sec\.gov)', _mv + home), "Biggest Movers and homepage link no dropped-source pages")
+_pubs = {it["source"].split(" · ")[0] for it in _items}
+check(len(_pubs & {"Wired", "Mashable", "Fast Company", "Gizmodo", "Engadget", "Deadline", "TechCrunch", "The Verge"}) >= 3, f"new mainstream tech/culture publishers present: {sorted(_pubs & {'Wired','Mashable','Fast Company','Gizmodo','Engadget','Deadline','TechCrunch','The Verge'})}")
+check("Score math" not in _app, "feed cards no longer show the Score math line")
+_src = open("dist/sources/index.html").read()
+check("GitHub Search API" not in _src and "Hacker News API" not in _src, "sources page no longer lists GitHub / Hacker News")
+
 sys.exit(0 if ok else 1)

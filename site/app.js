@@ -8,6 +8,9 @@
   let byKey, pool, ALL, TOP;
   window.IND_LABELS = {};
   const storyUrl = (it) => "/story/" + it.slug + "/";
+  // Every copied or shared post links back to our own page (SEO), never to the third-party publisher.
+  const SITE = "https://viralpostideas.com";
+  const ourLink = (st) => SITE + (st && st.slug ? storyUrl(st) : "/");
 
   function setData(d) {
     DATA = d; byKey = {}; pool = {}; window.IND_LABELS = {};
@@ -80,7 +83,7 @@
         <div class="body"><button type="button" class="t">${esc(it.title)}</button>
         <div class="chips"><span class="chip metric">${esc(it.metric)}</span><span class="chip">${(byKey[it.ind] || {}).emoji || ""} ${esc(window.IND_LABELS[it.ind] || "")}</span>${it.date ? `<span class="chip">${esc(it.date)}</span>` : ""}${extraChips(it)}</div>
         ${whyBlock(it)}
-        <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span>${it.sb ? `<span class="sbl">Score math: ${esc(math(it))}</span>` : ""}</div>
+        <span class="m">Source: <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">${esc(it.source)}</a></span></div>
         <button type="button" class="go">Write posts</button></div></li>`).join("") : `<li class="empty">No stories match. Try a different word.</li>`;
     $("trendList").querySelectorAll("li[data-id]").forEach((li) => {
       const go = () => { pick(li.dataset.id, true); if (innerWidth < 900) $("studio").scrollIntoView({ behavior: "smooth" }); };
@@ -117,12 +120,11 @@
     const old = a.dataset.label || (a.dataset.label = a.textContent); a.textContent = msg;
     clearTimeout(a._t); a._t = setTimeout(() => a.textContent = old, 3500);
   }); };
-  // Every draft type gets working share links. Platforms that accept prefilled text (X, Threads, Bluesky, email) get it in the URL;
+  // Every draft type gets working share links. Platforms that accept prefilled text (X, Bluesky, email) get it in the URL;
   // LinkedIn, Facebook, TikTok and YouTube can't take text, so clicking them copies the draft first.
   const enc = encodeURIComponent;
   const PL = {
     x: ["Share on X", "xx", (u, t) => "https://x.com/intent/post?text=" + enc(t)],
-    threads: ["Share on Threads", "th", (u, t) => "https://www.threads.com/intent/post?text=" + enc(t)],
     bluesky: ["Share on Bluesky", "bs", (u, t) => "https://bsky.app/intent/compose?text=" + enc(t)],
     linkedin: ["Share on LinkedIn", "li", (u, t) => LI_URL(u)],
     facebook: ["Share on Facebook", "fb", (u, t) => FB_URL(u, t)],
@@ -131,21 +133,21 @@
     email: ["Open in email", "em", (u, t) => "mailto:?subject=" + enc((t.split("\n")[0] || "").slice(0, 120)) + "&body=" + enc(t + (u ? "\n\n" + u : ""))],
   };
   // 1-2 relevant share links per format
-  const CH_PL = { x: ["x", "threads"], contrarian: ["x", "threads"], poll: ["x", "threads"], hooks: ["x", "threads"],
-    threads: ["threads", "x"], linkedin: ["linkedin"], facebook: ["facebook"], newsletter: ["email", "linkedin"],
-    xthread: ["x", "threads"], shorts: ["tiktok", "youtube"], subjects: ["email"] };
+  const CH_PL = { x: ["x", "bluesky"], contrarian: ["x", "bluesky"], poll: ["x", "bluesky"], hooks: ["x", "bluesky"],
+    threads: ["x", "bluesky"], linkedin: ["linkedin"], facebook: ["facebook"], newsletter: ["email", "linkedin"],
+    xthread: ["x", "bluesky"], shorts: ["tiktok", "youtube"], subjects: ["email"] };
   const COPY_FIRST = { li: "Draft copied! Paste it in the LinkedIn box", fb: "Copied! Paste it in the Facebook post", tt: "Script copied! Opening TikTok…", yt: "Script copied! Opening YouTube…" };
-  const textFor = (ch, t) => ch === "xthread" ? t.split(/\n\n---\n\n/)[0] : t;   // a thread opens with post 1; reply with the rest
+  const textFor = (ch, t) => ch === "xthread" ? t.split(/\n\n---\n\n/)[0].replace(/(https:\/\/viralpostideas\.com\/\S*)\s*$/, "").trimEnd() + (/(https:\/\/viralpostideas\.com\/\S*)\s*$/.exec(t) ? "\n\n" + /(https:\/\/viralpostideas\.com\/\S*)\s*$/.exec(t)[1] : "") : t;   // a thread opens with post 1 (+ our link); reply with the rest
   const platUrl = (k, ch, u, t) => PL[k][2](u, textFor(ch, t));
-  // Platforms that only accept a link (LinkedIn, Facebook) share OUR story page (it has the headline, share image and drafts),
-  // not the third-party source article.
-  const linkFor = (u) => (story && story.slug && story.url === u) ? location.origin + storyUrl(story) : u;
+  // Link-only platforms (LinkedIn, Facebook) and email always share our own page; saved drafts keep the link they were saved with.
+  const linkFor = (u) => (u && u.indexOf(SITE + "/") === 0) ? u : ourLink(story);
+  const withOurLink = (t, u) => (t && t.indexOf(u) !== -1) ? t : (t || "") + "\n\n" + u;   // shared text always carries our link
   const draftPls = (ch) => (CH_PL[ch] || []);
   const openBtns = (ch, u, t) => draftPls(ch).map((k) => `<a class="x op ${PL[k][1]}" data-pl="${k}"${k === "email" ? "" : ' target="_blank" rel="noopener noreferrer"'}` +
-    `${t !== undefined ? ` href="${esc(platUrl(k, ch, linkFor(u), t))}"` : ""}>${PL[k][0]}</a>`).join("");
+    `${t !== undefined ? ` href="${esc(platUrl(k, ch, linkFor(u), withOurLink(t, linkFor(u))))}"` : ""}>${PL[k][0]}</a>`).join("");
   const wireCopy = (root) => Object.keys(COPY_FIRST).forEach((c) => root.querySelectorAll(".op." + c).forEach((a) => withCopy(a, COPY_FIRST[c])));
   const XISH = { x: 1, contrarian: 1, poll: 1 };
-  const NOLINK = { newsletter: 1, hooks: 1, shorts: 1, subjects: 1, xthread: 1, poll: 1 };
+  const NOLINK = {};   // every draft format carries our link when the "add viralpostideas.com link" box is ticked
   function drafts() {
     if (!story) { $("picked").innerHTML = "Pick any story to generate posts."; $("drafts").innerHTML = ""; return; }
     const srcName = (story.source || "").split(" · ")[0];
@@ -169,11 +171,11 @@
     const list = buildDrafts(story, story.ind, variant).filter((d) => d.ch === channel);
     const addLink = $("addLink").checked;
     $("drafts").innerHTML = list.map((d, i) => {
-      const text = (addLink && !NOLINK[d.ch] ? d.text + "\n\n" + story.url : d.text);
+      const text = (addLink && !NOLINK[d.ch] ? d.text + "\n\n" + ourLink(story) : d.text);
       return `<div class="draft" data-ch="${d.ch}"><div class="dh"><b>${esc(d.name)}</b><span class="muted">${esc(d.help)}</span></div>
         <textarea rows="${Math.min(14, text.split("\n").length + 1)}" spellcheck="true">${esc(text)}</textarea>
         <div class="dm"><span class="len"></span><span class="hk"></span></div>
-        <div class="actions"><button type="button" class="cp">Copy</button>${openBtns(d.ch, story.url, text)}<button type="button" class="lnk sv">Save</button></div></div>`;
+        <div class="actions"><button type="button" class="cp">Copy</button>${openBtns(d.ch, ourLink(story), text)}<button type="button" class="lnk sv">Save</button></div></div>`;
     }).join("");
     $("drafts").querySelectorAll(".draft").forEach((el) => {
       const ta = el.querySelector("textarea"), ch = el.dataset.ch;
@@ -181,17 +183,17 @@
         const t = ta.value, L = xLength(t);
         el.querySelector(".len").innerHTML = XISH[ch] ? `<span class="${L > 280 ? "over" : ""}">${L}/280</span>${L > 280 ? " · post as a thread or trim" : ""}` : ch === "threads" ? `<span class="${t.length > 500 ? "over" : ""}">${t.length}/500</span>` : `${t.length} characters`;
         el.querySelector(".hk").textContent = XISH[ch] ? `Hook score ${hook(t)}` : "";
-        el.querySelectorAll(".op").forEach((op) => { op.href = platUrl(op.dataset.pl, ch, linkFor(story.url), t); });
+        el.querySelectorAll(".op").forEach((op) => { op.href = platUrl(op.dataset.pl, ch, ourLink(story), withOurLink(t, ourLink(story))); });
       };
       ta.oninput = upd; upd();
       wireCopy(el);
       el.querySelector(".cp").onclick = async (e) => { try { await navigator.clipboard.writeText(ta.value); } catch (x) { ta.select(); document.execCommand("copy"); } e.target.textContent = "Copied ✓"; setTimeout(() => e.target.textContent = "Copy", 1400); };
-      el.querySelector(".sv").onclick = (e) => { const a = store.get(); a.unshift({ text: ta.value, at: Date.now(), ch, url: story.url }); store.set(a); saved(); e.target.textContent = "Saved ✓"; setTimeout(() => e.target.textContent = "Save", 1400); };
+      el.querySelector(".sv").onclick = (e) => { const a = store.get(); a.unshift({ text: ta.value, at: Date.now(), ch, url: ourLink(story) }); store.set(a); saved(); e.target.textContent = "Saved ✓"; setTimeout(() => e.target.textContent = "Save", 1400); };
     });
   }
   function saved() {
     const v = store.get(); $("savedCount").textContent = v.length;
-    $("savedList").innerHTML = v.length ? v.map((d, i) => `<div class="saved"><pre>${esc(d.text)}</pre><div class="actions"><button type="button" class="cp" data-cpy="${i}">Copy</button>${openBtns(d.ch, d.url || location.origin + "/", d.text)}<button type="button" class="ghost" data-del="${i}">Delete</button></div></div>`).join("") : "<p>No saved drafts yet.</p>";
+    $("savedList").innerHTML = v.length ? v.map((d, i) => `<div class="saved"><pre>${esc(d.text)}</pre><div class="actions"><button type="button" class="cp" data-cpy="${i}">Copy</button>${openBtns(d.ch, (d.url && d.url.indexOf(SITE + "/") === 0) ? d.url : SITE + "/", d.text)}<button type="button" class="ghost" data-del="${i}">Delete</button></div></div>`).join("") : "<p>No saved drafts yet.</p>";
     $("savedList").querySelectorAll("[data-cpy]").forEach((b) => b.onclick = async () => { const txt = v[+b.dataset.cpy].text; try { await navigator.clipboard.writeText(txt); } catch (x) {} b.textContent = "Copied ✓"; setTimeout(() => b.textContent = "Copy", 1400); });
     wireCopy($("savedList"));
     $("savedList").querySelectorAll("[data-del]").forEach((b) => b.onclick = () => { const a = store.get(); a.splice(+b.dataset.del, 1); store.set(a); saved(); });
@@ -208,7 +210,7 @@
     if (st.rk) extra.push("#" + st.rk + " most viral right now");
     if ((st.xs || 1) >= 2) extra.push("confirmed across " + st.xs + " sources");
     lines.push(extra.join(" · "));
-    lines.push(location.origin + (st.slug ? storyUrl(st) : "/"));
+    lines.push(ourLink(st));
     return lines.join("\n\n");
   }
   // Copy Post lives inside the story header, which is re-rendered on every pick, so listen on the container.

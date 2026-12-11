@@ -628,8 +628,7 @@ def apple_charts():
              ("apps/top-free/25/apps", "App Store top free apps", None, "app", 54),
              ("apps/top-paid/25/apps", "App Store top paid apps", None, "app", 48),
              ("podcasts/top/15/podcast-episodes", "Apple Podcasts top episodes", "media-creator-economy", "episode", 50),
-             ("books/top-free/10/books", "Apple Books top free books", "media-creator-economy", "book", 46),
-             ("books/top-paid/10/books", "Apple Books top paid books", "media-creator-economy", "book", 48)]
+             ]
     for path, label, hint, noun, base in feeds:
         try:
             d = getjson(f"https://rss.marketingtools.apple.com/api/v2/us/{path}.json", timeout=20, tries=2)
@@ -873,11 +872,28 @@ PUB_FEEDS = [
     ("ESPN", "https://www.espn.com/espn/rss/news", "sports", "sports-athletics"),
     ("BBC Sport", "https://feeds.bbci.co.uk/sport/rss.xml", "sports", "sports-athletics"),
     ("CBS Sports", "https://www.cbssports.com/rss/headlines/", "sports", "sports-athletics"),
+    ("Wired", "https://www.wired.com/feed/rss", "tech", "ai-tech"),
+    ("Mashable", "https://mashable.com/feeds/rss/all", "tech", None),
+    ("Fast Company", "https://www.fastcompany.com/latest/rss", "business", "business-startups"),
+    ("Gizmodo", "https://gizmodo.com/feed", "tech", "ai-tech"),
+    ("Engadget", "https://www.engadget.com/rss.xml", "tech", "ai-tech"),
+    ("Deadline", "https://deadline.com/feed/", "ent", "entertainment-pop-culture"),
 ]
 PUB_NAMES = sorted({f[0] for f in PUB_FEEDS} | {"BBC"}, key=len, reverse=True)
 PUB_STATUS = []   # per-feed result of the last fetch (for the build log / report)
 PUB_ROWS = []     # every kept publisher headline (for matching Trends / Wikipedia topics)
 _ATOM = "{http://www.w3.org/2005/Atom}"
+# Dry IT / developer / sysadmin stories that an average reader would not share (mostly from Ars Technica, Wired, Gizmodo).
+PUB_DEV = re.compile(r"\b(linux|kernel|sysadmin|systemd|ubuntu|debian|kubernetes|docker|npm|pypi|github|gitlab|open[- ]source|"
+                     r"self[- ]host\w*|homelab|raspberry pi|CVE-\d+|zero[- ]day|vulnerabilit\w*|exploit\w*|patches|patch tuesday|"
+                     r"firmware|BIOS|compilers?|rust|golang|python|javascript|typescript|SQL|database|API|CLI|terminal|"
+                     r"developers?|programming|open-weight|benchmarks?)\b", re.I)
+# Dropped sources: GitHub / IT / developer, academic, bureaucratic and crypto-bot content is not worth sharing for an average reader.
+DROPPED_SRC = ("GitHub", "Hacker News", "arXiv", "OpenAlex", "bioRxiv", "PubMed", "Federal Register", "SEC EDGAR", "Apple Books",
+               "npm", "PyPI", "CoinGecko", "CoinPaprika", "CISA", "U.S. Treasury")
+def dropped(c):
+    f = (c.get("source") or "").split(" · ")[0].strip()
+    return f.startswith(DROPPED_SRC) or c.get("kind") in ("repo", "filing", "paper")
 PUB_JUNK = re.compile(r"\b(odds|predictions?|picks|how to watch|where to stream|power rankings|best bets|betting|fantasy|projected lineups?|"
                       r"starting lineups?|horoscope|crossword|wordle|quiz|recipe|sponsored|promo code|deals?)\b", re.I)
 _PUB_STOP = set("that this with from after over into about their they have what will your says said just more than been were was are for the and but not "
@@ -959,7 +975,7 @@ def publisher_headlines():
             r["when"] = now
         r["age_h"] = max(0.0, (now - r["when"]).total_seconds() / 3600)
         k = (r["brand"], norm_t(r["t"]))
-        if r["age_h"] > 36 or PUB_JUNK.search(r["t"]) or k in seen:
+        if r["age_h"] > 36 or PUB_JUNK.search(r["t"]) or PUB_DEV.search(r["t"]) or k in seen:
             continue
         seen.add(k)
         r["k"], r["c"] = _pub_words(r["t"]), _pub_caps(r["t"])
@@ -1043,10 +1059,8 @@ def attach_publisher_news(wiki_rows):
 SOURCES = [
     ("Major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, Ars Technica, Variety, THR, ESPN)", publisher_headlines),
     ("Google Trends (US + 5 states)", google_trends), ("Bluesky trending topics", bluesky_trends), ("Wikipedia breakout spikes", wiki_spikes),
-    ("Hacker News front page", hacker_news), ("Mastodon trending links", mastodon_links), ("GitHub breakout repos", github_breakouts),
-    ("Crypto 24h movers (CoinGecko / CoinPaprika)", crypto_movers), ("Spaceflight News API", space_news), ("Launch Library 2", launches),
+    ("Mastodon trending links", mastodon_links), ("Spaceflight News API", space_news), ("Launch Library 2", launches),
     ("USGS earthquakes", quakes), ("NOAA severe weather alerts", noaa_alerts), ("CPSC recalls", cpsc_recalls), ("openFDA Class I recalls", fda_recalls),
-    ("FAA airport delays", faa_delays), ("Apple Music / Podcasts / Books / App Store charts", apple_charts),
-    ("CISA exploited vulnerabilities", cisa_kev), ("BLS jobs data", bls_jobs), ("FRED mortgage + 10-year yield", fred_series),
-    ("U.S. Treasury debt", treasury_debt), ("SEC EDGAR IPO filings", sec_ipos), ("SEC EDGAR major 8-K events", sec_major_8k), ("OpenAlex new research", openalex_papers), ("Federal Register (significant only)", federal_register_big), ("arXiv AI papers", arxiv_ai),
+    ("FAA airport delays", faa_delays), ("Apple Music / Podcasts / App Store charts", apple_charts),
+    ("BLS jobs data", bls_jobs), ("FRED mortgage + 10-year yield", fred_series),
 ]
