@@ -418,8 +418,7 @@ def curate_home(pool, limit=40):
 def share_row(text, label_prefix="Share on"):
     """Compact native share links for a ready-to-post hook (hub pages)."""
     q = urllib.parse.quote
-    links = [("X", "https://x.com/intent/post?text=" + q(text)),
-             ("Bluesky", "https://bsky.app/intent/compose?text=" + q(text))]
+    links = [("X", "https://x.com/intent/post?text=" + q(text)),]
     return "".join(f'<a class="x sm op" href="{esc(u)}" target="_blank" rel="noopener noreferrer">{label_prefix} {n}</a>' for n, u in links)
 
 
@@ -743,7 +742,7 @@ def render(data, archive=None):
     rep = {"{{UPDATED}}": esc(upd_txt), "{{SITE_URL}}": SITE_URL, "{{NIND}}": str(len(data["industries"])), "{{NSRC}}": str(nsrc),
            "{{HUBNAV}}": HUBNAV, "{{TOPNAV}}": TOPNAV, "{{ALERTS}}": ""}
 
-    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "f"
+    BUILD_ID = upd.strftime("%Y%m%d%H%M") + "h"
 
     def fill(t):
         for a, b in rep.items():

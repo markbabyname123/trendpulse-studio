@@ -20,7 +20,7 @@ home = open("dist/index.html").read()
 check('content="index, follow"' in home and "/biggest-movers/" in home, "home is indexable and links to /biggest-movers/")
 check(all(f'data-ch="{c}"' in home for c in ("hooks", "contrarian", "xthread", "shorts", "poll", "subjects")), "generator tabs present")
 check("share.js" not in home and not os.path.exists("dist/share.js") and 'id="shareTools"' not in home, "share-card PNG UI (share.js) removed")
-check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}f"', home) is not None, "app.js cache-busted with new version suffix")
+check("/app.js?v=" in home and re.search(r'/app\.js\?v=\d{12}h"', home) is not None, "app.js cache-busted with new version suffix")
 check(not any("Download Share Card" in open(f, errors="ignore").read() for f in glob.glob("dist/**/*.html", recursive=True)), "no Download Share Card button anywhere")
 check('id="copyPostStats"' in open("dist/app.js").read() and "Copy post with stats" not in home and "Copy post with stats" not in open("dist/app.js").read(), "'Copy Post' control present (in the compact story header)")
 mv = open("dist/biggest-movers/index.html").read()
@@ -125,5 +125,13 @@ check(len(_pubs & {"Wired", "Mashable", "Fast Company", "Gizmodo", "Engadget", "
 check("Score math" not in _app, "feed cards no longer show the Score math line")
 _src = open("dist/sources/index.html").read()
 check("GitHub Search API" not in _src and "Hacker News API" not in _src, "sources page no longer lists GitHub / Hacker News")
+
+_bsky = [f for f in glob.glob("dist/**/*.html", recursive=True) + ["dist/app.js"] if "bsky.app/intent" in open(f, errors="ignore").read() or "Share on Bluesky" in open(f, errors="ignore").read()]
+check(not _bsky and "bluesky:" not in open("dist/app.js").read(), "no Bluesky share links anywhere" + (f" (found in {_bsky[:3]})" if _bsky else ""))
+
+_tpl = open("site/templates.js").read()
+_CANNED = ["My take:", "Agree or disagree", "The tools your competitors use next quarter", "Most takes I'm seeing stop at the headline", "Curious how others in", "Where do you land", "Here's why it matters", "What to watch", "Change my mind", "Comment", "Follow for", "Stop scrolling", "Nobody saw this coming", "👇", "IND_COPY"]
+_found = [c for c in _CANNED if c in _tpl]
+check(not _found, "draft templates contain no canned filler / engagement-bait phrases" + (f" (found {_found})" if _found else ""))
 
 sys.exit(0 if ok else 1)

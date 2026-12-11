@@ -120,12 +120,11 @@
     const old = a.dataset.label || (a.dataset.label = a.textContent); a.textContent = msg;
     clearTimeout(a._t); a._t = setTimeout(() => a.textContent = old, 3500);
   }); };
-  // Every draft type gets working share links. Platforms that accept prefilled text (X, Bluesky, email) get it in the URL;
+  // Every draft type gets working share links. Platforms that accept prefilled text (X, email) get it in the URL;
   // LinkedIn, Facebook, TikTok and YouTube can't take text, so clicking them copies the draft first.
   const enc = encodeURIComponent;
   const PL = {
     x: ["Share on X", "xx", (u, t) => "https://x.com/intent/post?text=" + enc(t)],
-    bluesky: ["Share on Bluesky", "bs", (u, t) => "https://bsky.app/intent/compose?text=" + enc(t)],
     linkedin: ["Share on LinkedIn", "li", (u, t) => LI_URL(u)],
     facebook: ["Share on Facebook", "fb", (u, t) => FB_URL(u, t)],
     tiktok: ["TikTok upload", "tt", () => "https://www.tiktok.com/upload"],
@@ -133,9 +132,9 @@
     email: ["Open in email", "em", (u, t) => "mailto:?subject=" + enc((t.split("\n")[0] || "").slice(0, 120)) + "&body=" + enc(t + (u ? "\n\n" + u : ""))],
   };
   // 1-2 relevant share links per format
-  const CH_PL = { x: ["x", "bluesky"], contrarian: ["x", "bluesky"], poll: ["x", "bluesky"], hooks: ["x", "bluesky"],
-    threads: ["x", "bluesky"], linkedin: ["linkedin"], facebook: ["facebook"], newsletter: ["email", "linkedin"],
-    xthread: ["x", "bluesky"], shorts: ["tiktok", "youtube"], subjects: ["email"] };
+  const CH_PL = { x: ["x"], contrarian: ["x"], poll: ["x"], hooks: ["x"],
+    threads: ["x"], linkedin: ["linkedin"], facebook: ["facebook"], newsletter: ["email", "linkedin"],
+    xthread: ["x"], shorts: ["tiktok", "youtube"], subjects: ["email"] };
   const COPY_FIRST = { li: "Draft copied! Paste it in the LinkedIn box", fb: "Copied! Paste it in the Facebook post", tt: "Script copied! Opening TikTok…", yt: "Script copied! Opening YouTube…" };
   const textFor = (ch, t) => ch === "xthread" ? t.split(/\n\n---\n\n/)[0].replace(/(https:\/\/viralpostideas\.com\/\S*)\s*$/, "").trimEnd() + (/(https:\/\/viralpostideas\.com\/\S*)\s*$/.exec(t) ? "\n\n" + /(https:\/\/viralpostideas\.com\/\S*)\s*$/.exec(t)[1] : "") : t;   // a thread opens with post 1 (+ our link); reply with the rest
   const platUrl = (k, ch, u, t) => PL[k][2](u, textFor(ch, t));
