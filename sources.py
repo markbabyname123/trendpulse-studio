@@ -918,6 +918,8 @@ PUB_FEEDS = [
     # Added Dec 13 2026 (Daniel: add CNN breaking news). rss.cnn.com RSS endpoints return an empty reply, so this is CNN's official
     # Google News sitemap (live-tested HTTP 200, direct, fresh Dec 2026 items). Parsed by the sitemap branch in _fetch_pub.
     ("CNN", "https://www.cnn.com/sitemap/news.xml", "breaking", None),
+    # Added Dec 13 2026 (Daniel: add TMZ). Official TMZ RSS, live-tested HTTP 200, direct, fresh Dec 2026 items.
+    ("TMZ", "https://www.tmz.com/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),

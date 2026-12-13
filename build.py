@@ -792,7 +792,7 @@ def brk_block(data, upd, limit, fill_note=""):
             f'<h2>🚨 Breaking News</h2><span class="brk-upd" id="brkUpd">Updated {esc(upd.strftime("%b %d, %H:%M UTC"))}</span>'
             f'<button type="button" class="brk-refresh" id="brkRefresh">↻ Refresh</button></div>'
             f'<ol class="brk-list" id="brkList">{lis}</ol>'
-            f'<div class="brk-foot">{cta}<span class="brk-src muted" id="brkSrc">National news services: BBC, ABC, CBS, NBC, CNN, Fox, NPR, Guardian, NYT, WaPo, Sky, PBS, WSJ, New York Post, Washington Examiner, Washington Times, National Review, Daily Wire, The Hill, Politico, CNBC, Axios and more</span></div></section>')
+            f'<div class="brk-foot">{cta}<span class="brk-src muted" id="brkSrc">National news services: BBC, ABC, CBS, NBC, CNN, TMZ, Fox, NPR, Guardian, NYT, WaPo, Sky, PBS, WSJ, New York Post, Washington Examiner, Washington Times, National Review, Daily Wire, The Hill, Politico, CNBC, Axios and more</span></div></section>')
 
 
 def item_li(it, key):
@@ -947,11 +947,11 @@ def phase2_pages(data, allitems, fill, upd):
     bn = len(brk)
     bsrc = sorted({(h.get("source") or "").split(" · ")[0] for h in brk})
     body = brk_block(data, upd, 0) + ((f'<section class="mv-sec brk-archive"><h2>Stories from the latest site build</h2><ol class="trend-list static">' + "".join(hub_li(h) for h in brk) + "</ol></section>") if brk else "")
-    intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, CNN, Fox, NPR, The Guardian, The New York Times, The Washington Post, Sky News, New York Post, Washington Examiner, The Washington Times, National Review, The Daily Wire, The Hill, Politico, CNBC, Axios, PBS NewsHour and The Wall Street Journal), "
+    intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, CNN, TMZ, Fox, NPR, The Guardian, The New York Times, The Washington Post, Sky News, New York Post, Washington Examiner, The Washington Times, National Review, The Daily Wire, The Hill, Politico, CNBC, Axios, PBS NewsHour and The Wall Street Journal), "
                "newest first. A story wears the 🚨 Breaking badge while its latest report is under 8 hours old." +
                (f" Right now: <b>{bn}</b> live stories from {esc(', '.join(bsrc[:6]))}." if bn else " Nothing qualifies this refresh; check back after the next update."))
     write_page(fill, "breaking-news", "Breaking News Today: Latest Headlines from Major News Services | TrendPulse Studio",
-               "Breaking news from BBC, ABC, CBS, NBC, CNN, Fox, NPR, The Guardian and more, with ready-to-post drafts. LIVE: updates every 5 minutes.", "🚨 Breaking News", intro_b, body,
+               "Breaking news from BBC, ABC, CBS, NBC, CNN, TMZ, Fox, NPR, The Guardian and more, with ready-to-post drafts. LIVE: updates every 5 minutes.", "🚨 Breaking News", intro_b, body,
                "index, follow" if bn >= P.HUB_MIN else "noindex, follow", "", f'<script src="/breaking-live.js?v={upd.strftime("%Y%m%d%H%M")}"></script>')
     counts["breaking-news"] = bn
     if bn >= P.HUB_MIN:

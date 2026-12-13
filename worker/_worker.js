@@ -21,7 +21,7 @@ const FEED_TIMEOUT_MS = 4500;  // per feed
 const SLOW_FEED_TIMEOUT_MS = 14000;  // feeds.washingtonpost.com regularly takes 8-10 s to answer, so it always timed out at 4.5 s
 const MAX_AGE_H = 12;          // only stories whose newest report is under 12 hours old
 const MAX_PER_SERVICE = 5;     // no single service floods the list
-const MAX_ITEMS = 40;
+const MAX_ITEMS = 50;  // Dec 13 2026: 50 so newly added outlets (e.g. CNN) are not cut off just below the top 40
 const BANNED = /al[ -]?jazeera/i;   // Dec 11 2026: Al Jazeera removed at Daniel's request
 const FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
@@ -32,6 +32,7 @@ const FEEDS = [
   // CNN (added Dec 13 2026): CNN's rss.cnn.com RSS endpoints no longer respond, so use CNN's official Google News sitemap
   // (HTTP 200, direct, fresh items with news:title + news:publication_date). Parsed by the <url> branch in parseFeed.
   ["CNN", "https://www.cnn.com/sitemap/news.xml"],
+  ["TMZ", "https://www.tmz.com/rss.xml"],  // added Dec 13 2026 (Daniel: add TMZ); official TMZ RSS, HTTP 200, fresh items
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],
   ["The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"],
