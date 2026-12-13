@@ -1100,7 +1100,7 @@ def _fetch_pub(feed):
         link = re.sub(r"\?at_medium=RSS&at_campaign=rss$", "", link)
         if not t or not link.startswith("http") or "news.google.com" in link:
             continue
-        when = _pub_when(it.findtext("pubDate") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))
+        when = _pub_when(it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))  # dc:date: TMZ RSS has no pubDate
         rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when})
     return feed, rows, ""
 
