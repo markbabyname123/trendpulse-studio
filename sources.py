@@ -915,6 +915,9 @@ PUB_FEEDS = [
     ("NBC News", "https://feeds.nbcnews.com/nbcnews/public/politics", "breaking", None),
     ("Fox News", "https://moxie.foxnews.com/google-publisher/us.xml", "breaking", None),
     ("Fox News", "https://moxie.foxnews.com/google-publisher/world.xml", "breaking", None),
+    # Added Dec 13 2026 (Daniel: add CNN breaking news). rss.cnn.com RSS endpoints return an empty reply, so this is CNN's official
+    # Google News sitemap (live-tested HTTP 200, direct, fresh Dec 2026 items). Parsed by the sitemap branch in _fetch_pub.
+    ("CNN", "https://www.cnn.com/sitemap/news.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
@@ -1057,6 +1060,24 @@ def _pub_caps(t):
     return out
 
 
+def _fetch_pub_sitemap(feed, root):
+    """Google News sitemap (<urlset><url><loc> + <news:title> + <news:publication_date>), used for CNN since its RSS is dead."""
+    pub, url, sec, hint = feed
+    SM, NEWS = "{http://www.sitemaps.org/schemas/sitemap/0.9}", "{http://www.google.com/schemas/sitemap-news/0.9}"
+    rows = []
+    for it in root.findall(SM + "url"):
+        link = (it.findtext(SM + "loc") or "").strip()
+        t = clean(PUB_PREFIX.sub("", html.unescape(it.findtext(NEWS + "news/" + NEWS + "title") or "")), 170)
+        if not t or not link.startswith("http") or "news.google.com" in link:
+            continue
+        if re.search(r"cnn-underscored|/(videos?|gallery|style|travel)/", link, re.I):
+            continue
+        rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link,
+                     "when": _pub_when(it.findtext(NEWS + "news/" + NEWS + "publication_date"))})
+    rows.sort(key=lambda r: r["when"] or dt.datetime.min, reverse=True)
+    return feed, rows[:30], ""
+
+
 def _fetch_pub(feed):
     pub, url, sec, hint = feed
     try:
@@ -1064,6 +1085,8 @@ def _fetch_pub(feed):
     except Exception as e:
         return feed, None, repr(e)[:100]
     rows = []
+    if not (root.findall(".//item") or root.findall(".//" + _ATOM + "entry")) and root.tag.endswith("urlset"):
+        return _fetch_pub_sitemap(feed, root)
     for it in (root.findall(".//item") or root.findall(".//" + _ATOM + "entry"))[:30]:
         t = clean(PUB_PREFIX.sub("", html.unescape(it.findtext("title") or it.findtext(_ATOM + "title") or "")), 170)
         link = (it.findtext("link") or "").strip()

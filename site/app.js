@@ -21,7 +21,7 @@
     // Homepage: server-curated mainstream news order (major-publisher headlines, multi-publisher stories first). Falls back to score order.
     const HOME = Array.isArray(DATA.home) && DATA.home.length ? DATA.home : ALL.slice(0, 40);
     HOME.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; });
-    BRK = { key: "breaking", label: "Breaking News", emoji: "🚨", blurb: "Fresh hard news from major news services (BBC, ABC, CBS, NBC, Fox, NPR, The Guardian, The New York Times and more), newest first. Stories wear the Breaking badge while the latest report is under 8 hours old.", items: Array.isArray(DATA.breaking) ? DATA.breaking : [] };
+    BRK = { key: "breaking", label: "Breaking News", emoji: "🚨", blurb: "Fresh hard news from major news services (BBC, ABC, CBS, NBC, CNN, Fox, NPR, The Guardian, The New York Times and more), newest first. Stories wear the Breaking badge while the latest report is under 8 hours old.", items: Array.isArray(DATA.breaking) ? DATA.breaking : [] };
     BRK.items.forEach((it) => { if (!pool[it.id]) pool[it.id] = it; });
     TOP = { key: "top", label: "Most Viral Right Now", emoji: "🔥", blurb: "Breaking news from major publishers (NPR, BBC, CBS, CNBC, TechCrunch, The Verge, ESPN, Variety and more). Stories covered by several publishers or also trending on Google, Wikipedia or social rank first.", items: HOME };
   }

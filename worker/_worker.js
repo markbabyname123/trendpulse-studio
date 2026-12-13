@@ -18,6 +18,7 @@ async function loadMap(env, url) {
 const SITE = "https://viralpostideas.com";
 const TTL = 300;               // seconds: edge + browser cache
 const FEED_TIMEOUT_MS = 4500;  // per feed
+const SLOW_FEED_TIMEOUT_MS = 14000;  // feeds.washingtonpost.com regularly takes 8-10 s to answer, so it always timed out at 4.5 s
 const MAX_AGE_H = 12;          // only stories whose newest report is under 12 hours old
 const MAX_PER_SERVICE = 5;     // no single service floods the list
 const MAX_ITEMS = 40;
@@ -28,10 +29,21 @@ const FEEDS = [
   ["CBS News", "https://www.cbsnews.com/latest/rss/us"],
   ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/us-news"],
   ["Fox News", "https://moxie.foxnews.com/google-publisher/us.xml"],
+  // CNN (added Dec 13 2026): CNN's rss.cnn.com RSS endpoints no longer respond, so use CNN's official Google News sitemap
+  // (HTTP 200, direct, fresh items with news:title + news:publication_date). Parsed by the <url> branch in parseFeed.
+  ["CNN", "https://www.cnn.com/sitemap/news.xml"],
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],
   ["The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"],
   ["The Washington Post", "https://feeds.washingtonpost.com/rss/national"],
+  // Added Dec 13 2026 (Daniel: NBC News, ABC News, CBS News, The Washington Post in Breaking News). These outlets were already
+  // listed, but only via desks whose newest items were hours old, so they fell outside the 40 newest. Their fresher official desks:
+  ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/politics"],
+  ["NBC News", "https://feeds.nbcnews.com/nbcnews/public/news"],
+  ["ABC News", "https://abcnews.com/abcnews/internationalheadlines"],
+  ["CBS News", "https://www.cbsnews.com/latest/rss/main"],
+  ["CBS News", "https://www.cbsnews.com/latest/rss/world"],
+  ["The Washington Post", "https://feeds.washingtonpost.com/rss/politics"],
   ["Sky News", "https://feeds.skynews.com/feeds/rss/home.xml"],
   ["PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"],
   ["The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"],
@@ -93,12 +105,24 @@ function parseFeed(xml, service) {
     if (BANNED.test(title) || /aljazeera/i.test(link)) continue;
     out.push({ title, url: link, source: service, t });
   }
+  // Google News sitemaps (<urlset> of <url> entries), e.g. CNN's official news sitemap
+  if (!blocks.length && /<urlset[\s>]/i.test(xml)) {
+    for (const b of xml.match(/<url[\s>][\s\S]*?<\/url>/gi) || []) {
+      const title = clean(tag(b, "news:title"));
+      const link = clean(tag(b, "loc"));
+      const t = Date.parse(clean(tag(b, "news:publication_date")));
+      if (!title || !/^https?:\/\//.test(link) || !t) continue;
+      if (/cnn-underscored|\/(videos?|gallery|style|travel)\//i.test(link)) continue;
+      if (BANNED.test(title)) continue;
+      out.push({ title, url: link, source: service, t });
+    }
+  }
   return out;
 }
 
 async function pullFeed([service, url]) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), FEED_TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; TrendPulseStudio/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
     if (!r.ok) return { service, ok: false, items: [] };
