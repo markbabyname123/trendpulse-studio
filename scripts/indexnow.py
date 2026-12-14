@@ -10,7 +10,7 @@ import json, re, sys, time, urllib.request, urllib.error
 SITE = "https://viralpostideas.com"
 KEY = "f9c9d9b49007066ea1850418ec16c85d"
 OUT = "indexnow-urls.json"
-HUBS = ["/", "/breaking-news/", "/biggest-movers/", "/archive/", "/breaking-trends/", "/about-to-go-viral/", "/viral-business-stories/", "/technology-trends/"]
+HUBS = ["/", "/breaking-news/", "/biggest-movers/", "/archive/", "/breaking-trends/", "/about-to-go-viral/", "/viral-business-stories/", "/technology-trends/", "/today/", "/trending-topics-today/", "/what-to-post-on-linkedin-today/", "/trending-on-x-today/"]
 
 
 def get(url, timeout=30):

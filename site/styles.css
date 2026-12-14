@@ -139,3 +139,11 @@ nav a.nav-brk{color:#fff;background:#b91c1c;border:1px solid #ef4444;border-radi
 @media(max-width:700px){.brk-item{flex-direction:column;align-items:flex-start}.brk-act{width:100%}.brk-head h2{order:2;flex-basis:100%}.brk-src{display:none}nav a.nav-brk{padding:2px 9px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){.live-dot,.tabs button[data-k="breaking"]::before{animation:none}}
 .brk-live{width:calc(100% - 24px)}
+
+/* Dec 14 2026: story substance, daily pages, drafts */
+.angles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:8px 0 16px}
+.angle{border:1px solid var(--line,#1e293b);border-radius:10px;padding:10px 12px;background:rgba(148,163,184,.06)}
+.angle b{display:block;margin-bottom:6px}
+pre.draft{white-space:pre-wrap;word-break:break-word;margin:6px 0;padding:8px 10px;border-radius:8px;background:rgba(148,163,184,.1);font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.timeline{margin:6px 0 16px;padding-left:20px}
+.timeline li{margin:4px 0}

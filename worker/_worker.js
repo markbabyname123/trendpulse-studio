@@ -46,6 +46,11 @@ const FEEDS = [
   ["CBS News", "https://www.cbsnews.com/latest/rss/world"],
   ["The Washington Post", "https://feeds.washingtonpost.com/rss/politics"],
   ["Sky News", "https://feeds.skynews.com/feeds/rss/home.xml"],
+  // Added Dec 14 2026 (Daniel's SEO checklist): more official public RSS feeds, live-tested HTTP 200 with fresh items.
+  ["Semafor", "https://www.semafor.com/rss.xml"],
+  ["DW", "https://rss.dw.com/xml/rss-en-top"],
+  ["France 24", "https://www.france24.com/en/rss"],
+  ["The Daily Beast", "https://www.thedailybeast.com/arc/outboundfeeds/rss/articles/"],
   ["PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"],
   ["The Wall Street Journal", "https://feeds.a.dj.com/rss/RSSWorldNews.xml"],
   ["New York Post", "https://nypost.com/us-news/feed/"],
@@ -125,7 +130,7 @@ async function pullFeed([service, url]) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
-    const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; TrendPulseStudio/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
+    const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
     if (!r.ok) return { service, ok: false, items: [] };
     return { service, ok: true, items: parseFeed(await r.text(), service) };
   } catch (e) {

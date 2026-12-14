@@ -6,7 +6,7 @@ names, numbers, dates and links are kept; all summary lines, scores and post dra
 fails, the rest still build. If an industry comes up thin, it is topped up from a matching Hacker News search and then from
 the last published build, so no industry is ever empty.
 """
-import concurrent.futures as cf, datetime as dt, hashlib, html, json, os, re, shutil, sys, time, unicodedata, urllib.parse
+import concurrent.futures as cf, datetime as dt, glob, hashlib, html, json, os, re, shutil, sys, time, unicodedata, urllib.parse
 import industries as I
 import sources as S
 import enrich as E
@@ -14,6 +14,8 @@ import phase2 as P
 
 SITE_NAME = os.environ.get("SITE_NAME", "Viral Post Ideas")
 SITE_URL = os.environ.get("SITE_URL", "https://viralpostideas.com").rstrip("/")
+HOME_TITLE = "Trending Topics Today: Viral Post Ideas for X & LinkedIn"
+HOME_DESC = "What's going viral right now across 22 industries, scored for viral potential, with ready-to-post X, LinkedIn and newsletter drafts. Free, no sign-up."
 INDEXNOW_KEY = "f9c9d9b49007066ea1850418ec16c85d"   # public by design: IndexNow verifies it by fetching SITE_URL/<key>.txt
 PER = 12          # stories per industry
 TOP = 40          # stories in "Most Viral Right Now"
@@ -462,6 +464,159 @@ def og_image_tags(path, alt):
             f'<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{u}"><meta name="twitter:image:alt" content="{esc(alt)}">')
 
 
+def trim_desc(t, n=155):
+    t = re.sub(r"\s+", " ", t or "").strip()
+    if len(t) <= n:
+        return t
+    return t[:n - 1].rsplit(" ", 1)[0].rstrip(",;:—- ") + "…"
+
+
+def fmt_day(d):
+    try:
+        return dt.datetime.strptime(d, "%Y-%m-%d").strftime("%b %-d, %Y")
+    except Exception:
+        return d
+
+
+def ld_script(*objs):
+    return "".join('<script type="application/ld+json">' + json.dumps(o, ensure_ascii=False).replace("</", "<\\/") + "</script>" for o in objs)
+
+
+def ld_breadcrumb(crumbs):
+    return {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": n, "item": SITE_URL + pth} for i, (n, pth) in enumerate(crumbs)]}
+
+
+def ld_itemlist(name, links):
+    return {"@context": "https://schema.org", "@type": "ItemList", "name": name, "numberOfItems": len(links),
+            "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": t, "url": SITE_URL + pth} for i, (t, pth) in enumerate(links)]}
+
+
+def body_story_links(body, n=25):
+    out, seen = [], set()
+    for href, t in re.findall(r'<a class="t" href="(/story/[^"]+)">([^<]+)</a>', body):
+        if href not in seen:
+            seen.add(href)
+            out.append((html.unescape(t), href))
+    return out[:n]
+
+
+def pub_of(st):
+    src = (st.get("source") or "").split(" · ")
+    return (src[1].strip() if src[0] == "Mastodon trending" and len(src) > 1 else src[0]).replace(" trending", "").replace(" pageviews", "").strip()
+
+
+def cov_of(st):
+    c = re.sub(r"^📰 ", "", st.get("stat") or "")
+    return c.split(" · also")[0] if c.startswith("Covered by") else ""
+
+
+def clean_metric(st):
+    """The story's signal text without stale relative times ("34h ago") or the publisher prefix."""
+    pub = pub_of(st)
+    parts = [x.strip() for x in (st.get("metric") or "").split(" · ")]
+    parts = [x for x in parts if x and x != pub and not re.match(r"^(just now|\d+ ?[hdm]\w* ago)$", x) and x != st.get("title")]
+    return " · ".join(parts)
+
+
+def post_angles(st, ind, rel=None):
+    """Three post angles written from the story's real data only (headline, publisher, date, coverage, signal, related story)."""
+    pub, h = pub_of(st), st["title"]
+    link = f"{SITE_URL}/story/{st['slug']}/"
+    num = cov_of(st) or clean_metric(st) or f"Viral Score {st['score']}/100 in {ind['label']}"
+    nw = st.get("news")
+    if rel:
+        ctx = f"Also trending in {ind['label']}: {rel[0]['title']}"
+    elif nw:
+        ctx = f"Latest coverage: {nw[0]['h']} ({nw[0]['s']})"
+    else:
+        ctx = f"Listed under {ind['label']} with a Viral Score of {st['score']}/100"
+    return [("Facts-first post", f"{h}\n\nSource: {pub}" + (f" ({st['date']})" if st.get("date") else "") + f"\n\n{link}"),
+            ("Numbers angle", f"{h}\n\n{num}\n\n{link}"),
+            ("Context angle", f"{h}\n\n{ctx}\n\n{link}")]
+
+
+def why_para(st, ind):
+    bits = [f'<b>{esc(st["title"])}</b> is on the Viral Post Ideas board with a Viral Score of {st["score"]}/100 in {esc(ind["label"])}.']
+    nw = st.get("news")
+    if nw:
+        bits.append(f'Google News ties the attention to “{esc(nw[0]["h"])}” ({esc(nw[0]["s"])}).')
+    if cov_of(st):
+        bits.append(esc(cov_of(st)) + ".")
+    m = clean_metric(st)
+    if m:
+        bits.append(f"Signal: {esc(m)}.")
+    mv = (st.get("mv") or {}).get("txt")
+    if mv:
+        bits.append(f"Board movement: {esc(mv)}.")
+    sb = st.get("sb")
+    if sb and len(sb) == 5:
+        top2 = sorted(zip(WLAB, sb, WPCT), key=lambda x: -x[1] * x[2])[:2]
+        bits.append("Biggest score drivers: " + " and ".join(f"{lab.lower()} ({v}/100)" for lab, v, _ in top2) + f'. <a href="/methodology/">How the score works</a>.')
+    return '<h2>Why this story is trending</h2><p>' + " ".join(bits) + "</p>"
+
+
+def timeline_html(st, live):
+    ev = []
+    if st.get("date"):
+        ev.append((st["date"], f"Published by {esc(pub_of(st))}"))
+    fs = st.get("first_seen")
+    if fs:
+        ev.append((fs, "First tracked on Viral Post Ideas"))
+    if st.get("seen") and st.get("seen") != fs:
+        ev.append((st["seen"], "Still on the board at the latest refresh" if live else "Last seen on the board"))
+    ev = sorted(set(ev))
+    if len(ev) < 2:
+        return ""
+    return '<h2>Timeline</h2><ol class="timeline">' + "".join(f"<li><b>{esc(d)}</b> {t}</li>" for d, t in ev) + "</ol>"
+
+
+def story_extra(st, ind, rel, live):
+    ang = "".join(f'<div class="angle"><b>{esc(n)}</b><pre class="draft">{esc(t)}</pre></div>' for n, t in post_angles(st, ind, rel))
+    return (why_para(st, ind) + '<h2>3 post angles</h2><p class="muted">Built from this story\'s real data. Edit before posting; the link points back to this page.</p>'
+            f'<div class="angles">{ang}</div>' + timeline_html(st, live))
+
+
+def pick_html(st):
+    meta = " · ".join(esc(x) for x in (pub_of(st), clean_metric(st).split(" · ")[0] if clean_metric(st) else "", f"Score {st['score']}") if x)
+    return f'<b class="pk-title">{esc(st["title"])}</b><span class="m pk-meta">{meta}</span>'
+
+
+def seo_li(st, extra=""):
+    return (f'<li><span class="vs {badge(st["score"])}">{st["score"]}</span> <a class="t" href="/story/{st["slug"]}/">{esc(st["title"])}</a>'
+            f'<span class="m">{esc(pub_of(st))}{" · " + esc(st["date"]) if st.get("date") else ""}</span>{extra}</li>')
+
+
+def x_text(st):
+    why = cov_of(st) or clean_metric(st)
+    t = st["title"] + (f"\n\nWhy it's spreading: {why}" if why else "")
+    if len(t) > 245:
+        t = st["title"] if len(st["title"]) <= 245 else st["title"][:244].rsplit(" ", 1)[0] + "…"
+    return t + f"\n\n{SITE_URL}/story/{st['slug']}/"
+
+
+def li_text(st):
+    bits = [st["title"], "", f"Source: {pub_of(st)}" + (f" ({st['date']})" if st.get("date") else "")]
+    if cov_of(st):
+        bits.append(cov_of(st))
+    m = clean_metric(st)
+    if m:
+        bits.append(m)
+    bits += ["", f"{SITE_URL}/story/{st['slug']}/"]
+    return "\n".join(bits)
+
+
+def draft_li(st, kind):
+    q = urllib.parse.quote
+    if kind == "x":
+        t = x_text(st)
+        a = f'<a class="x sm op" href="https://x.com/intent/post?text={q(t)}" target="_blank" rel="noopener noreferrer">Post on X</a>'
+    else:
+        t = li_text(st)
+        a = f'<a class="x sm op" href="https://www.linkedin.com/feed/?shareActive=true&text={q(t)}" target="_blank" rel="noopener noreferrer">Open in LinkedIn</a>'
+    return seo_li(st, f'<pre class="draft">{esc(t)}</pre><p>{a}</p>')
+
+
 _REL_STOP = set("that this with from after over into their they have what will your says said just more about than then when were been also them these those could would should while where which there here only most some such very much many make made like back down off out for and the are was has had not but you all can its our new now how why who".split())
 
 
@@ -486,8 +641,8 @@ def story_desc(st, ind):
         lead = lead.rstrip(".") + f" ({st['date']})."
     if lead and not lead.endswith((".", "!", "?", ")")):
         lead += "."
-    tail = f" Viral Score {st['score']}/100 in {ind['label']}. Read the source and copy ready-to-post X, LinkedIn and newsletter drafts."
-    room = 300 - len(tail)
+    tail = f" Viral Score {st['score']}/100 in {ind['label']}. Ready-to-post X, LinkedIn and newsletter drafts."
+    room = 155 - len(tail)
     if len(lead) > room:
         lead = lead[:room].rsplit(" ", 1)[0].rstrip(",;:") + "…"
     return (lead + tail).strip()
@@ -629,8 +784,7 @@ def write_archive_pages(stories, data, day, tpl, fill):
             {"@type": "ListItem", "position": 2, "name": "Story archive", "item": SITE_URL + "/archive/"}]}
         if path != "/archive/":
             ld["itemListElement"].append({"@type": "ListItem", "position": 3, "name": path.strip("/").split("/")[-1], "item": SITE_URL + path})
-        scripts = '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>"
-        write_page(fill, path.strip("/"), title, desc, h1, intro, body, "index, follow", scripts=scripts)
+        write_page(fill, path.strip("/"), title, desc, h1, intro, body, "index, follow")
 
     nav_days = " · ".join(f'<a href="/archive/{d}/">{d}</a>' for d in days)
     body = ""
@@ -882,9 +1036,11 @@ def movers_page(data, allitems, fill, upd_txt):
 
 
 # ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
-HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a>' +
+HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/today/">📅 Viral Post Ideas Today</a>'
+          '<a href="/trending-topics-today/">Trending Topics Today</a><a href="/what-to-post-on-linkedin-today/">What to Post on LinkedIn Today</a><a href="/trending-on-x-today/">Trending on X Today</a>'
+          '<a href="/content-ideas/">Content Ideas by Industry</a><a href="/methodology/">Methodology</a><a href="/embed/">Embed the Widget</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
-TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/sources/">Sources</a>'
+TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
@@ -916,8 +1072,140 @@ def write_page(fill, path, title, desc, h1, intro, body, robots, footnote="", sc
     p = (fill(open("site/_hub.html").read()).replace("{{TITLE}}", esc(title)).replace("{{DESC}}", esc(desc)).replace("{{PATH}}", path)
          .replace("{{H1}}", h1).replace("{{INTRO}}", intro).replace("{{BODY}}", body).replace("{{ROBOTS}}", robots)
          .replace("{{FOOTNOTE}}", footnote).replace("{{SCRIPTS}}", scripts))
+    segs = path.strip("/").split("/")
+    mids = {"archive": "Story archive", "today": "Viral Post Ideas Today", "content-ideas": "Content ideas", "embed": "Embeddable widget"}
+    name = html.unescape(re.sub(r"<[^>]+>", "", h1)).strip()
+    crumbs = [("Home", "/")] + [(mids.get(sg, sg.replace("-", " ").title()), "/" + "/".join(segs[:i + 1]) + "/") for i, sg in enumerate(segs[:-1])] + [(name, "/" + path.strip("/") + "/")]
+    links = body_story_links(body)
+    objs = [ld_breadcrumb(crumbs)] + ([ld_itemlist(name, links)] if len(links) >= 3 else [])
+    p = p.replace("</body>", ld_script(*objs) + "\n</body>", 1)
     os.makedirs(f"dist/{path}", exist_ok=True)
     open(f"dist/{path}/index.html", "w").write(p)
+
+
+def fit_meta_pass():
+    """Keep <title> near 60 characters (drop the ' | Viral Post Ideas' suffix only when needed) and meta descriptions near 155. Story titles are the headlines and stay as is."""
+    SUF = " | Viral Post Ideas"
+    for fp in glob.glob("dist/**/*.html", recursive=True):
+        if fp.startswith("dist/story/") or fp.startswith("dist/embed/widget"):
+            continue
+        s = open(fp).read()
+        o = s
+        m = re.search(r"<title>([^<]*)</title>", s)
+        if m:
+            t = html.unescape(m.group(1))
+            if len(t) > 62 and t.endswith(SUF):
+                n = html.escape(t[:-len(SUF)], quote=False)
+                s = s.replace(f"<title>{m.group(1)}</title>", f"<title>{n}</title>", 1).replace(f'content="{m.group(1)}"', f'content="{n}"')
+        m = re.search(r'<meta name="description" content="([^"]*)">', s)
+        if m and len(html.unescape(m.group(1))) > 160:
+            n = html.escape(trim_desc(html.unescape(m.group(1))), quote=True)
+            s = s.replace(f'content="{m.group(1)}"', f'content="{n}"')
+        if s != o:
+            open(fp, "w").write(s)
+
+
+def seo_pages(story_meta, data, allitems, day, fill, upd_txt, nsrc):
+    """Daily evergreen pages, intent landing pages, content-idea pages, methodology and the embeddable widget. Returns the new URLs for the sitemap."""
+    out = []
+    ind_by = {i["key"]: i for i in data["industries"]}
+    live = sorted((x for x in allitems.values() if x.get("slug")), key=lambda x: -x["score"])
+
+    def add(path, title, desc, h1, intro, body, robots="index, follow", foot=""):
+        write_page(fill, path, title, desc, h1, intro, body, robots, foot)
+        if robots.startswith("index"):
+            out.append(f"{SITE_URL}/{path}/")
+
+    # ---- daily pages: one sitewide page per day and one page per industry per day (kept as long as the story archive is kept)
+    by_day = {}
+    for st in story_meta:
+        for d in {st.get("first_seen"), st.get("seen")} - {None, ""}:
+            by_day.setdefault(d, {})[st["slug"]] = st
+    days = sorted((d for d in by_day if len(by_day[d]) >= 5), reverse=True)
+    for n, d in enumerate(days):
+        sts = sorted(by_day[d].values(), key=lambda x: -x["score"])
+        inds = {}
+        for st in sts:
+            inds.setdefault(st.get("ind"), []).append(st)
+        ik = [k for k in ind_by if len(inds.get(k, [])) >= 3]
+        nav = " · ".join(f'<a href="/today/{d}/{k}/">{ind_by[k]["emoji"]} {esc(ind_by[k]["label"])} ({len(inds[k])})</a>' for k in ik)
+        pn = []
+        if n + 1 < len(days):
+            pn.append(f'<a href="/today/{days[n + 1]}/">← {fmt_day(days[n + 1])}</a>')
+        if n > 0:
+            pn.append(f'<a href="/today/{days[n - 1]}/">{fmt_day(days[n - 1])} →</a>')
+        body = ('<section class="seo-sec"><h2>Top stories by Viral Score</h2><ol class="trend-list static">' + "".join(draft_li(x, "x") if i < 8 else seo_li(x) for i, x in enumerate(sts[:30])) + "</ol></section>"
+                + (f'<h2>By industry</h2><p class="arch-days">{nav}</p>' if nav else "") + f'<p>{" · ".join(pn)}{" · " if pn else ""}<a href="/today/">All days</a> · <a href="/archive/{d}/">Full archive for {d}</a></p>')
+        add(f"today/{d}", f"Viral Post Ideas Today ({fmt_day(d)}): Trending Stories", f"What went viral on {fmt_day(d)}: {len(sts)} trending stories across {len(inds)} industries, ranked by Viral Score with ready-to-post X drafts.",
+            f"Viral Post Ideas Today ({fmt_day(d)})", f"{len(sts)} stories tracked on {fmt_day(d)} across {len(inds)} industries. Each one links to its original source and a page with post angles.", body)
+        for k in ik:
+            lab = ind_by[k]
+            body = ('<section class="seo-sec"><ol class="trend-list static">' + "".join(draft_li(x, "x") if i < 5 else seo_li(x) for i, x in enumerate(inds[k][:20])) + "</ol></section>"
+                    f'<p><a href="/today/{d}/">All industries on {fmt_day(d)}</a> · <a href="/industry/{k}/">{esc(lab["label"])} right now</a> · <a href="/content-ideas/{k}/">Content ideas for {esc(lab["label"])}</a></p>')
+            add(f"today/{d}/{k}", f"{lab['label']}: Trending Today ({fmt_day(d)}) | Viral Post Ideas", f"{len(inds[k])} {lab['label']} stories trending on {fmt_day(d)}, ranked by Viral Score, with ready-to-post X drafts for the top ones.",
+                f"{lab['emoji']} {lab['label']} trending on {fmt_day(d)}", f"{len(inds[k])} stories in {esc(lab['label'])} on {fmt_day(d)}, each linking to its original source.", body)
+    dl = "".join(f'<li><a class="t" href="/today/{d}/">Viral Post Ideas Today ({fmt_day(d)})</a><span class="m">{len(by_day[d])} stories</span></li>' for d in days)
+    latest = (sorted(by_day[days[0]].values(), key=lambda x: -x["score"])[:10] if days else [])
+    add("today", "Viral Post Ideas Today: Daily Trending Stories", "A dated page for every day of trending stories, plus one per industry: what went viral, ranked by Viral Score, with ready-to-post X drafts.",
+        "Viral Post Ideas Today", "One page per day, and one per industry per day, kept in the archive. Open a day to see what went viral and copy a post idea.",
+        '<section class="seo-sec"><h2>Latest day</h2><ol class="trend-list static">' + "".join(seo_li(x) for x in latest) + f'</ol></section><h2>All days</h2><ol class="trend-list static">{dl}</ol>')
+
+    # ---- intent landing pages (live data)
+    add("trending-topics-today", "Trending Topics Today: What's Going Viral Right Now", "The trending topics today across 22 industries, ranked by Viral Score from live public sources, each linking to its original story.",
+        "Trending Topics Today", f"The {min(30, len(live))} highest-scoring stories right now, refreshed every 2 hours from {nsrc} live sources.",
+        '<section class="seo-sec"><ol class="trend-list static">' + "".join(seo_li(x) for x in live[:30]) + "</ol></section>")
+    add("what-to-post-on-linkedin-today", "What to Post on LinkedIn Today: Trending Story Ideas", "What to post on LinkedIn today: the most viral stories right now, each with a ready-to-edit LinkedIn draft and an Open in LinkedIn button.",
+        "What to Post on LinkedIn Today", "Fifteen stories getting attention right now, each with a LinkedIn draft built from its real headline, source and coverage. Edit it, add your own view, then post.",
+        '<section class="seo-sec"><ol class="trend-list static">' + "".join(draft_li(x, "li") for x in live[:15]) + "</ol></section>")
+    add("trending-on-x-today", "Trending on X Today: Viral Stories and Post Ideas", "What's trending on X today: the most viral stories right now, each with a ready-to-edit X post under 280 characters and a Post on X button.",
+        "Trending on X Today", "Twenty stories getting attention right now, each with an X post draft built from its real headline and coverage. The viralpostideas.com link is included.",
+        '<section class="seo-sec"><ol class="trend-list static">' + "".join(draft_li(x, "x") for x in live[:20]) + "</ol></section>")
+    idx = "".join(f'<li><a class="t" href="/content-ideas/{i["key"]}/">{i["emoji"]} Content ideas for {esc(i["label"])}</a><span class="m">{esc(i["blurb"])}</span></li>' for i in data["industries"])
+    add("content-ideas", "Content Ideas by Industry: What to Post About Today", "Content ideas for 22 industries, built from today's live trending stories, each with three post angles.",
+        "Content Ideas by Industry", "Pick an industry to see what is trending in it now, with three post angles for each top story.", f'<ol class="trend-list static">{idx}</ol>')
+    for i in data["industries"]:
+        items = sorted(i["items"], key=lambda x: -x["score"])[:6]
+        blocks = ""
+        for x in items:
+            rel = [o for o in i["items"] if o["id"] != x["id"]][:1]
+            ang = "".join(f'<div class="angle"><b>{esc(n)}</b><pre class="draft">{esc(t)}</pre></div>' for n, t in post_angles(x, i, rel))
+            blocks += f'<section class="seo-sec"><h2><a class="t" href="/story/{x["slug"]}/">{esc(x["title"])}</a></h2><p class="muted">{esc(pub_of(x))} · Viral Score {x["score"]}</p><div class="angles">{ang}</div></section>'
+        add(f"content-ideas/{i['key']}", f"Content Ideas for {i['label']}: Trending Post Angles", f"Content ideas for {i['label']}: today's top trending stories with three ready-to-edit post angles each.",
+            f"{i['emoji']} Content ideas for {i['label']}", f"{esc(i['blurb'])} Three post angles for each of today's top stories.", blocks)
+
+    # ---- methodology
+    wl = "".join(f"<li><b>{lab}</b>: {p}% of the score</li>" for lab, p in zip(WLAB, WPCT))
+    meth = (f'<h2>What the Viral Score is</h2><p>The Viral Score runs from 0 to 100 and estimates how likely a story is to keep spreading. It is a Weighted Acceleration Score computed by plain, deterministic code, not a guess by a language model and not a guarantee of results.</p>'
+            f'<h2>What goes into it</h2><ul>{wl}</ul>'
+            '<p>Velocity looks at engagement and how fast a story is climbing our 2-hour rank snapshots. Cross-source counts how many independent publishers or platforms carry the same story. Attention growth uses search and traffic spikes such as Google Trends and Wikipedia pageviews. Freshness rewards recent stories. Outlier flags unusually large jumps compared with a source\'s normal range.</p>'
+            f'<h2>Where the stories come from</h2><p>Viral Post Ideas rebuilds every 2 hours from free public data: official public RSS feeds from major publishers, Google Trends, Wikipedia pageviews, Bluesky, Mastodon, government feeds and app charts ({nsrc} sources answered in the latest build). The Breaking News page also refreshes live every 5 minutes.</p>'
+            '<h2>What we keep and what we write</h2><p>We keep only the factual headline, the publisher name, the publication time and a link to the publisher\'s own article. Post drafts and angles are written by our own templates from those facts; nothing is copied from the articles. Always read the source before posting and add your own view.</p>'
+            '<h2>Archive policy</h2><p>Every story page stays live and in the sitemap, so you can still find what trended last week. Each page shows when we first and last saw the story.</p>'
+            '<h2>Limits</h2><p>Scores describe attention we can measure from public data. They do not judge whether a story is true, important or right for your audience.</p>'
+            '<p><a href="/sources/">See each source and how it did on the latest run →</a></p>')
+    add("methodology", "Methodology: How the Viral Score Works | Viral Post Ideas", "How Viral Post Ideas scores stories from 0 to 100: the five weighted signals, the public sources we use, what we store and how often it refreshes.",
+        "Methodology: how the Viral Score works", "What the score measures, where the data comes from and what we do and do not do with it.", meth)
+
+    # ---- embeddable widget
+    wid = "".join(f'<li><a href="{SITE_URL}/story/{x["slug"]}/" target="_blank" rel="noopener">{esc(x["title"])}</a><span>{esc(pub_of(x))} · {x["score"]}</span></li>' for x in live[:8])
+    os.makedirs("dist/embed/widget", exist_ok=True)
+    open("dist/embed/widget/index.html", "w").write(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, follow">'
+        f'<link rel="canonical" href="{SITE_URL}/embed/"><title>Trending now | Viral Post Ideas</title><style>body{{margin:0;font:14px/1.4 system-ui,sans-serif;background:#fff;color:#0f172a}}h1{{font-size:15px;margin:0;padding:10px 12px;background:#0f172a;color:#22d3ee}}'
+        'ol{{margin:0;padding:6px 12px 0 30px}}li{{padding:6px 0;border-bottom:1px solid #e2e8f0}}a{{color:#0f172a;text-decoration:none;font-weight:600}}a:hover{{text-decoration:underline}}span{{display:block;color:#64748b;font-size:12px}}'
+        'p{{margin:0;padding:8px 12px;font-size:12px;color:#475569}}p a{{color:#0e7490}}</style></head><body>'
+        f'<h1>🔥 Trending now</h1><ol>{wid}</ol><p>Powered by <a href="{SITE_URL}/" target="_blank" rel="noopener">Viral Post Ideas</a> · updated {esc(upd_txt)}</p></body></html>'.replace("{{", "{").replace("}}", "}"))
+    open("dist/embed/widget.js", "w").write(
+        '(function(){var s=document.currentScript;if(!s)return;var f=document.createElement("iframe");f.src="' + SITE_URL + '/embed/widget/";'
+        'f.width=s.getAttribute("data-width")||"340";f.height=s.getAttribute("data-height")||"460";f.loading="lazy";f.title="Trending now from Viral Post Ideas";'
+        'f.style.cssText="border:1px solid #e2e8f0;border-radius:12px;max-width:100%";s.parentNode.insertBefore(f,s);})();\n')
+    snip_if = f'<iframe src="{SITE_URL}/embed/widget/" width="340" height="460" loading="lazy" title="Trending now from Viral Post Ideas" style="border:1px solid #e2e8f0;border-radius:12px;max-width:100%"></iframe>'
+    snip_js = f'<script async src="{SITE_URL}/embed/widget.js" data-width="340" data-height="460"></script>'
+    add("embed", "Embed a Trending Now Widget on Your Site | Viral Post Ideas", "Free embeddable Trending now widget: the top viral stories, refreshed every 2 hours. Paste one snippet; it links back to viralpostideas.com.",
+        "Embed the Trending Now widget", "Show the eight most viral stories on your own site, free. Please keep the attribution link in the widget.",
+        '<h2>Option 1: script snippet</h2><pre class="draft">' + esc(snip_js) + '</pre><h2>Option 2: iframe</h2><pre class="draft">' + esc(snip_if) + '</pre><h2>Preview</h2>' + snip_if +
+        '<p class="muted">The widget updates itself with every site rebuild. Story links open on viralpostideas.com in a new tab.</p>')
+    return out
 
 
 def phase2_pages(data, allitems, fill, upd):
@@ -1052,13 +1340,16 @@ def render(data, archive=None):
     home_hero = (f'<section class="hero wrap">\n  <h1>See what\'s going viral right now. Post about it before everyone else does.</h1>\n'
                  f'  <p>Live breakout searches, traffic spikes, trending debates and market moves from {nsrc} free public sources, sorted into {len(data["industries"])} industries and scored for viral potential. '
                  f'Pick a story and get Twitter/X, Facebook, and LinkedIn posts, hot takes, threads, polls, and newsletter blurbs written for you.</p>\n'
-                 f'  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n'
+                 f'  <div class="stats"><span><b id="statStories">{len(allitems)}</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n'
                  f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n</section>')
-    home = {"{{TITLE}}": "Viral Post Ideas: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts",
-            "{{DESC}}": "Live mainstream news and breakout trends from major publishers, Google Trends, Wikipedia, Bluesky, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.",
-            "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "Viral Post Ideas: what's going viral right now",
+    _top10 = [x for x in (data.get("home") or top) if x.get("slug")][:10]
+    home = {"{{TITLE}}": esc(HOME_TITLE), "{{PICKED}}": pick_html(_top10[0]) if _top10 else "Pick any story to generate posts.",
+            "{{DESC}}": esc(HOME_DESC),
+            "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": esc(HOME_TITLE),
             "{{OGDESC}}": "Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.", "{{OGTYPE}}": "website",
-            "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": og_image_tags("/og-default.png", "Viral Post Ideas: what's going viral right now")}
+            "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": og_image_tags("/og-default.png", "Viral Post Ideas: what's going viral right now") +
+            ld_script({"@context": "https://schema.org", "@type": "WebSite", "name": "Viral Post Ideas", "url": SITE_URL + "/", "description": HOME_DESC, "inLanguage": "en"},
+                      ld_itemlist("Trending now on Viral Post Ideas", [(x["title"], f"/story/{x['slug']}/") for x in _top10]))}
     og_card("dist/og-default.png", None)
     page_alerts = ALERTS_HTML
     page = tpl
@@ -1077,6 +1368,8 @@ def render(data, archive=None):
         p = (fill(sub).replace("{{LABEL}}", esc(i["label"])).replace("{{EMOJI}}", i["emoji"]).replace("{{BLURB}}", esc(i["blurb"])).replace("{{KEY}}", i["key"])
              .replace("{{ITEMS}}", "".join(item_li(it, i["key"]) for it in i["items"])).replace("{{NAV}}", nav)
              .replace("{{FIRST}}", "/story/" + sorted(i["items"], key=lambda c: -c["score"])[0]["slug"] + "/"))
+        p = p.replace("</body>", ld_script(ld_breadcrumb([("Home", "/"), (i["label"], f"/industry/{i['key']}/")]),
+                      ld_itemlist(i["label"] + " trending now", [(x["title"], f"/story/{x['slug']}/") for x in i["items"][:25]])) + "\n</body>", 1)
         open(f"dist/industry/{i['key']}/index.html", "w").write(p)
         urls.append(f"{SITE_URL}/industry/{i['key']}/")
     rows = "".join(f'<tr><td>{esc(s["name"])}</td><td>{"✅ live" if s["ok"] else "⏸ skipped this run"}</td><td>{s["items"]}</td></tr>' for s in data["sources"])
@@ -1126,7 +1419,7 @@ def render(data, archive=None):
         old = "" if st["id"] in live_ids else f'<p class="muted arch-badge">🗄️ Archived from <a href="/archive/{esc(st.get("seen", ""))}/">{esc(st.get("seen", ""))}</a> · <a href="/">See today\'s trending stories</a> · <a href="/archive/">Story archive</a></p>'
         hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">Viral Post Ideas</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
                 f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}{story_facts(st, ind)}<p>Pick a draft style below and post about it.</p>{old}\n'
-                f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">0</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
+                f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">{len(allitems)}</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
                 f'{"<span>" + esc(st["date"]) + "</span>" if st.get("date") else ""}</div>\n'
                 f'  {badges_html(st)}{("<p class=" + chr(34) + "sbx" + chr(34) + "><b>Viral Score math:</b> " + esc(breakdown(st)) + "</p>") if st.get("sb") else ""}'
                 f'{("<p class=" + chr(34) + "statline" + chr(34) + ">📈 " + esc(st["stat"]) + "</p>") if st.get("stat") else ""}\n'
@@ -1141,7 +1434,7 @@ def render(data, archive=None):
                 f'</ol></section><p><a href="/industry/{ind["key"]}/">All {esc(ind["label"])} trends →</a></p>') if rel else ""
         top_now = [x for x in (data.get("home") or []) if x.get("slug") and x["id"] != st["id"]][:6]
         more += ((f'<h2>Trending on Viral Post Ideas today</h2><section class="seo-sec"><ol>' + "".join(item_li(x, x.get("ind", "")) for x in top_now) + "</ol></section>") if top_now else "")
-        more = related + more
+        more = story_extra(st, ind, relx, st["id"] in live_ids) + related + more
         more += (f'<p><a href="/">Today\'s trending stories →</a> · <a href="/archive/">Story archive</a> · '
                  f'<a href="/archive/{esc(st.get("seen", day))}/">Stories from {esc(st.get("seen", day))}</a></p>')
         slice_ = {"site": data["site"], "updated": data["updated"], "sources": data["sources"],
@@ -1149,26 +1442,13 @@ def render(data, archive=None):
         pg = tpl
         for a, b in {"{{TITLE}}": esc(title), "{{DESC}}": esc(desc), "{{CANON}}": url, "{{OGTITLE}}": esc(st["title"]),
                      "{{OGDESC}}": esc(og_desc(st)), "{{OGTYPE}}": "article",
-                     "{{STORY_JSON}}": '<script id="story-id" type="application/json">' + ds(st["id"]) + "</script>",
+                     "{{STORY_JSON}}": '<script id="story-id" type="application/json">' + ds(st["id"]) + "</script>", "{{PICKED}}": pick_html(st),
                      "{{ROBOTS}}": "index, follow",
                      "{{EXTRA_META}}": f'<meta property="article:modified_time" content="{esc(data["updated"] if st["id"] in live_ids else st.get("seen", day))}">' + og_image_tags(f"/og/story/{st['slug']}.png", st["title"])}.items():
             pg = pg.replace(a, b)
-        ld = {"@context": "https://schema.org", "@graph": [
-            {"@type": "NewsArticle", "headline": st["title"][:110], "description": re.sub(r" · Published (just now|\d+[hd] ago)", "", og_desc(st)), "url": url, "inLanguage": "en", "isAccessibleForFree": True,
-             "mainEntityOfPage": {"@type": "WebPage", "@id": url},
-             "image": {"@type": "ImageObject", "url": f"{SITE_URL}/og/story/{st['slug']}.png", "width": 1200, "height": 630},
-             "datePublished": st.get("first_seen") or st.get("seen", day), "dateModified": st.get("seen", day),
-             "author": {"@type": "Organization", "name": "Viral Post Ideas", "url": SITE_URL + "/"},
-             "publisher": {"@type": "Organization", "name": "Viral Post Ideas", "url": SITE_URL + "/"},
-             "isBasedOn": ({"@type": "CreativeWork", "url": st["url"], "name": st["title"], "publisher": {"@type": "Organization", "name": (st.get("source") or "").split(" · ")[0]}} if st.get("url") else None),
-             "sourceOrganization": ({"@type": "Organization", "name": (st.get("source") or "").split(" · ")[0]} if st.get("source") else None),
-             "articleSection": ind["label"]},
-            {"@type": "BreadcrumbList", "itemListElement": [
-                {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + "/"},
-                {"@type": "ListItem", "position": 2, "name": ind["label"], "item": f"{SITE_URL}/industry/{ind['key']}/"},
-                {"@type": "ListItem", "position": 3, "name": st["title"], "item": url}]}]}
-        ld["@graph"][0] = {k: v for k, v in ld["@graph"][0].items() if v}
-        pg = pg.replace("</head>", '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
+        pg = pg.replace("</head>", ld_script(
+            ld_breadcrumb([("Home", "/"), (ind["label"], f"/industry/{ind['key']}/"), (st["title"], f"/story/{st['slug']}/")]),
+            *([ld_itemlist("Related stories", [(o["title"], f"/story/{o['slug']}/") for o in relx])] if relx else [])) + "\n</head>", 1)
         pg = pg.replace("{{BREAKING}}", "").replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
         og_jobs.append((f"dist/og/story/{st['slug']}.png", st))
         os.makedirs(f"dist/story/{st['slug']}", exist_ok=True)
@@ -1208,6 +1488,7 @@ def render(data, archive=None):
     open("dist/data/story-archive.json", "w").write(blob)
     archive_urls = write_archive_pages(story_meta, data, day, tpl, fill)
     urls += archive_urls
+    urls += seo_pages(story_meta, data, allitems, day, fill, upd_txt, nsrc)
     open("dist/sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
                                         "".join(f"<url><loc>{u}</loc><lastmod>{day}</lastmod></url>" for u in urls) +
                                         "".join(f"<url><loc>{u}</loc><lastmod>{d}</lastmod></url>" for u, d in story_urls) + "</urlset>\n")
@@ -1239,25 +1520,10 @@ def render(data, archive=None):
             '</ol><p><a href="/archive/">Browse the full story archive →</a></p>') if more_arch else ""
         pg_i = open(fp).read().replace("<!--ARCHIVE-->", blk)
         open(fp, "w").write(pg_i)
-    # Google News sitemap: stories published in the last 48 hours (date-level precision)
-    d0 = dt.datetime.strptime(day, "%Y-%m-%d").date()
-    news = []
-    for st in story_meta:
-        pd = st.get("date") if re.match(r"\d{4}-\d{2}-\d{2}$", st.get("date") or "") else (st.get("first_seen") or st.get("seen"))
-        try:
-            age = (d0 - dt.datetime.strptime(pd, "%Y-%m-%d").date()).days
-        except Exception:
-            continue
-        if 0 <= age <= 2:
-            news.append((pd, st))
-    news.sort(key=lambda x: (x[0], x[1].get("score") or 0), reverse=True)
-    open("dist/news-sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' +
-        "".join(f'<url><loc>{SITE_URL}/story/{st["slug"]}/</loc><news:news><news:publication><news:name>Viral Post Ideas</news:name><news:language>en</news:language></news:publication>'
-                f'<news:publication_date>{pd}</news:publication_date><news:title>{html.escape(st["title"], quote=False)}</news:title></news:news></url>' for pd, st in news[:1000]) + "</urlset>\n")
-    print("news sitemap:", min(len(news), 1000), "stories")
     open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
     open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs
-    open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\nSitemap: {SITE_URL}/news-sitemap.xml\n")
+    fit_meta_pass()
+    open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
 

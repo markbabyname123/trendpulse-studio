@@ -205,24 +205,31 @@ check(bool(_archidx) and 'content="index, follow"' in _archidx and all(f'href="/
       and "https://viralpostideas.com/archive/</loc><lastmod>" in _sm and 'href="/archive/"' in open("dist/index.html").read(),
       f"/archive/ + {len(_days)} daily archive pages exist, indexable, in sitemap, linked from the homepage footer")
 _arch_pages = [f"dist/story/{a['slug']}/index.html" for a in _arch if _o.path.exists(f"dist/story/{a['slug']}/index.html")]
-_badld = [p for p in _arch_pages if '"NewsArticle"' not in open(p).read() or '"BreadcrumbList"' not in open(p).read()
+_badld = [p for p in _arch_pages if '"BreadcrumbList"' not in open(p).read()
           or 'content="index, follow"' not in open(p).read() or 'href="/archive/"' not in open(p).read()]
-check(not _badld, f"every story page is index,follow with NewsArticle + BreadcrumbList JSON-LD and an archive link ({len(_badld)} bad)")
+check(not _badld, f"every story page is index,follow with BreadcrumbList JSON-LD and an archive link ({len(_badld)} bad)")
 check("git push origin HEAD:main" in _wf and "git add data/story-archive.json" in _wf and '"data/story-archive.json"]' in _wf,
       "refresh.yml commits data/story-archive.json back to main without re-triggering itself")
 
 # Dec 14 2026 SEO upgrades: news sitemap, IndexNow key file, real 404 page, related stories, NewsArticle fields
-_ns = open("dist/news-sitemap.xml").read()
-check("<news:publication_date>" in _ns and "<news:name>Viral Post Ideas</news:name>" in _ns and "news-sitemap.xml" in open("dist/robots.txt").read() and "/sitemap.xml" in open("dist/robots.txt").read(),
-      "news-sitemap.xml lists recent stories with news: tags and robots.txt references both sitemaps")
+check(not os.path.exists("dist/news-sitemap.xml") and "news-sitemap" not in open("dist/robots.txt").read(), "no Google News sitemap (the site is not the original reporter)")
+_allh = glob.glob("dist/**/*.html", recursive=True)
+check(not any("NewsArticle" in open(f, errors="ignore").read() for f in _allh[:400]), "no NewsArticle markup on story, hub or home pages")
+_hm = open("dist/index.html").read()
+_t = re.search(r"<title>([^<]*)</title>", _hm).group(1)
+_dsc = re.search(r'<meta name="description" content="([^"]*)"', _hm).group(1)
+check(len(_html.unescape(_t)) <= 62 and len(_html.unescape(_dsc)) <= 160 and _t.lower().startswith("trending topics"), f"homepage title {len(_t)} chars, description {len(_dsc)} chars, main keyword first")
+check(re.search(r'id="statStories">[1-9]\d*<', _hm) is not None and 'class="pk-title"' in _hm, "homepage server-renders the story count and the selected top story")
+check(all(os.path.exists(f"dist/{x}/index.html") for x in ("methodology", "today", "trending-topics-today", "what-to-post-on-linkedin-today", "trending-on-x-today", "content-ideas", "embed"))
+      and os.path.exists("dist/embed/widget.js") and "/methodology/" in _hm, "methodology, daily, intent, content-ideas and embed pages exist and are linked")
 _key = re.search(r'KEY = "([0-9a-f]{32})"', open("scripts/indexnow.py").read()).group(1)
 check(open(f"dist/{_key}.txt").read() == _key, "IndexNow key file is at the site root and matches scripts/indexnow.py")
 check(os.path.exists("dist/404.html") and 'noindex' in open("dist/404.html").read(), "dist/404.html exists so unknown URLs return a real 404")
 _sp = sorted(glob.glob("dist/story/*/index.html"))[:300]
 _norel = [p for p in _sp if "<h2>Related stories</h2>" not in open(p).read()]
-_nold = [p for p in _sp if '"datePublished"' not in open(p).read() or '"publisher"' not in open(p).read() or '"image"' not in open(p).read() or '"dateModified"' not in open(p).read()]
-check(len(_norel) <= len(_sp) * 0.02 and not _nold, f"story pages carry Related stories links ({len(_norel)}/{len(_sp)} without) and full NewsArticle fields ({len(_nold)} bad)")
-_pg = [p for p in glob.glob("dist/**/index.html", recursive=True)]
+_nold = [p for p in _sp if "Why this story is trending" not in open(p).read() or "3 post angles" not in open(p).read() or '"ItemList"' not in open(p).read()]
+check(len(_norel) <= len(_sp) * 0.02 and not _nold, f"story pages carry Related stories links ({len(_norel)}/{len(_sp)} without) and the why-trending, 3 post angles and ItemList blocks ({len(_nold)} bad)")
+_pg = [p for p in glob.glob("dist/**/index.html", recursive=True) if not p.startswith("dist/embed/widget")]
 _noimg = [p for p in _pg if 'twitter:card' not in open(p).read() or 'og:image"' not in open(p).read()]
 _nocan = [p for p in _pg if 'rel="canonical"' not in open(p).read()]
 check(not _noimg and not _nocan, f"every page has og:image + twitter:card ({len(_noimg)} missing) and a canonical ({len(_nocan)} missing)")

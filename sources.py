@@ -8,7 +8,7 @@ only titles, names, numbers, dates and links are kept.
 import datetime as dt, html, json, math, os, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
-UA = "TrendPulseStudio/2.0 (+https://viralpostideas.com; daniel@drvstaffing.com)"
+UA = "Mozilla/5.0 (compatible; ViralPostIdeas/2.0; +https://viralpostideas.com)"
 NOW = dt.datetime.now(dt.timezone.utc)
 MEM_NONEWS = []  # Google Trends topics that had no attached news item
 GH_TOKEN = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
@@ -981,6 +981,24 @@ PUB_FEEDS = [
     ("Investor's Business Daily", "https://www.investors.com/feed/", "breaking", None),
     ("Quartz", "https://qz.com/rss", "breaking", None),
     ("Fortune", "https://fortune.com/feed/fortune-feeds/?id=3230629", "breaking", None),
+    # Added Dec 14 2026 (Daniel's SEO checklist): more official public RSS feeds, each live-tested HTTP 200 with fresh items, headline + link-out only.
+    ("Semafor", "https://www.semafor.com/rss.xml", "breaking", None),
+    ("Vox", "https://www.vox.com/rss/index.xml", "top", None),
+    ("The Daily Beast", "https://www.thedailybeast.com/arc/outboundfeeds/rss/articles/", "breaking", None),
+    ("HuffPost", "https://www.huffpost.com/section/politics/feed", "breaking", None),
+    ("DW", "https://rss.dw.com/xml/rss-en-top", "breaking", None),
+    ("France 24", "https://www.france24.com/en/rss", "breaking", None),
+    ("HR Dive", "https://www.hrdive.com/feeds/news/", "business", "careers-recruiting"),
+    ("The Block", "https://www.theblock.co/rss.xml", "business", "crypto-web3"),
+    ("Decrypt", "https://decrypt.co/feed", "business", "crypto-web3"),
+    ("Yahoo Sports", "https://sports.yahoo.com/rss/", "sports", "sports-athletics"),
+    ("Space.com", "https://www.space.com/feeds/articletype/news", "science", "space-science"),
+    ("Phys.org", "https://phys.org/rss-feed/", "science", "space-science"),
+    ("STAT", "https://www.statnews.com/feed/", "health", "health-longevity"),
+    ("SEC Press Releases", "https://www.sec.gov/news/pressreleases.rss", "business", "investing-markets"),
+    ("U.S. Department of Justice", "https://www.justice.gov/news/rss?type=press_release&m=1", "legal", "legal-policy"),
+    ("The White House", "https://www.whitehouse.gov/news/feed/", "legal", "legal-policy"),
+    ("U.S. Federal Register (presidential documents)", "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Btype%5D%5B%5D=PRESDOCU", "legal", "legal-policy"),
 ]
 
 
@@ -1083,7 +1101,7 @@ def _fetch_pub_sitemap(feed, root):
 def _fetch_pub(feed):
     pub, url, sec, hint = feed
     try:
-        root = ET.fromstring(get(url, tries=2, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; TrendPulseStudio/2.0; +https://viralpostideas.com)"}))
+        root = ET.fromstring(get(url, tries=2, timeout=15, headers={"User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/2.0; +https://viralpostideas.com)"}))
     except Exception as e:
         return feed, None, repr(e)[:100]
     rows = []

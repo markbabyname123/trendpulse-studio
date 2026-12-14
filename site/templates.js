@@ -74,7 +74,7 @@ function buildDrafts(story, indKey, variant) {
   const clip = (x, k) => (x && x.length > k ? x.slice(0, k - 1).replace(/\s+\S*$/, "") + "…" : x || "");
 
   const base = [
-    { id: "hot", ch: "x", name: "📰 Headline post", help: "The headline with its publisher and coverage, ready to post.", text: fit([h, [srcLine, cov || stat].filter(Boolean).join("\n")].filter(Boolean)) },
+    { id: "hot", ch: "x", name: "📰 Headline post", help: "The headline, why it is spreading (coverage or trend numbers), the publisher and its Viral Score, ready to post.", text: fit([h, (cov || stat || (story.metric && story.metric !== story.title ? _clean(story.metric) : "")) ? "Why it's spreading: " + (cov || stat || _clean(story.metric)) : "", srcLine ? "?" + srcLine : "", story.score ? "?Viral Score " + story.score + "/100" : ""].filter(Boolean)) },
     { id: "thread", ch: "x", name: "📊 Thread opener", help: "Headline first, then a short factual breakdown. Post the points as replies.", text: `1/ ${h}` + (body.length ? `\n\n2/ ${body.slice(0, 3).join("\n")}` : "") },
     { id: "poll", ch: "x", name: "🗳️ Poll post", help: "The headline plus a simple poll question.", text: fit([h, "?Big deal or overblown?"]) },
     { id: "insider", ch: "x", name: "🧠 Key facts", help: "The headline and the facts behind why it is trending.", text: `${h}${factBlock}` },
