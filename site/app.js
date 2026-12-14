@@ -234,7 +234,7 @@
   $("savedBtn").onclick = () => { saved(); $("modal").hidden = false; };
   $("closeModal").onclick = () => $("modal").hidden = true;
   $("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").hidden = true; };
-  $("statStories").textContent = ALL.length;
+  if (ALL.length || !(+$("statStories").textContent > 0)) $("statStories").textContent = ALL.length;   // never overwrite the server-rendered count with 0
 
   pills(); list();
   const want = STORY_ID || params.get("id");
@@ -247,7 +247,7 @@
       if (!d || !d.industries) return;
       setData(d); keepStory();
       if (!byKey[tab] && !(tab === "breaking" && BRK.items.length)) tab = "top";
-      $("statStories").textContent = ALL.length;
+      if (ALL.length || !(+$("statStories").textContent > 0)) $("statStories").textContent = ALL.length;   // never overwrite the server-rendered count with 0
       pills(); list(); drafts();
     }).catch(() => {});
   }

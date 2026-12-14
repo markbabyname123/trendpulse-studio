@@ -11,7 +11,7 @@
   const ago = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.floor(m / 60) + "h " + (m % 60) + "m ago" : Math.floor(m / 1440) + "d ago"; };
   function tick() {
     if (upd) upd.textContent = "Updated " + ago(Date.now() - generated);
-    list.querySelectorAll("time[data-ts]").forEach((t) => { const ms = Date.parse(t.dataset.ts); if (ms) t.textContent = ago(Date.now() - ms); });
+    list.querySelectorAll("time[data-ts]").forEach((t) => { const ms = Date.parse(t.dataset.ts); if (ms) t.textContent = "published " + ago(Date.now() - ms); });
   }
   const xUrl = (t) => "https://x.com/intent/post?text=" + encodeURIComponent(t);
   function render(items) {
@@ -23,7 +23,7 @@
       const href = it.slug ? "/story/" + it.slug + "/" : it.url;
       const ext = it.slug ? "" : ' target="_blank" rel="noopener nofollow"';
       return `<li class="brk-item"><div class="brk-main"><a class="brk-t" href="${esc(href)}"${ext}>${esc(it.title)}</a>` +
-        `<span class="brk-m"><b>${esc(it.source)}</b> · <time data-ts="${esc(it.published || "")}"></time>${also}${it.slug ? "" : ` · <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">read at ${esc(it.source)}</a>`}</span></div>` +
+        `<span class="brk-m"><b>${esc(it.source)}</b> · ${it.published ? `<time data-ts="${esc(it.published)}"></time>` : "publication time not given"}${also}${it.slug ? "" : ` · <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">read at ${esc(it.source)}</a>`}</span></div>` +
         `<div class="brk-act"><button type="button" class="brk-copy" data-copy="${esc(post)}">Copy post</button>` +
         (!limit && d.linkedin ? `<button type="button" class="brk-copy" data-copy="${esc(d.linkedin)}">LinkedIn</button>` : "") +
         `<a class="brk-x" href="${esc(xUrl(post))}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>`;

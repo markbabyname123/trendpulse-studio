@@ -1011,6 +1011,9 @@ PUB_FEEDS = [
     ("Electrek", "https://electrek.co/feed/", "tech", "autos-evs"),
     ("SpaceNews", "https://spacenews.com/feed/", "science", "space-science"),
     ("CPA Practice Advisor", "https://www.cpapracticeadvisor.com/feed/", "business", "personal-finance-economy"),
+    # Added Dec 14 2026 (Daniel's Google Doc upgrade brief): official primary-source releases, live-tested HTTP 200.
+    ("FTC Press Releases", "https://www.ftc.gov/feeds/press-release.xml", "legal", "legal-policy"),
+    ("Federal Reserve Press Releases", "https://www.federalreserve.gov/feeds/press_all.xml", "business", "investing-markets"),
     ("FDA Recalls", "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml", "health", "consumer-products-recalls"),
     ("U.S. Federal Register (presidential documents)", "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Btype%5D%5B%5D=PRESDOCU", "legal", "legal-policy"),
 ]
@@ -1150,9 +1153,9 @@ def publisher_headlines():
     now = dt.datetime.utcnow()
     rows, seen = [], set()
     for r in allrows:
-        if r["when"] is None:
-            r["when"] = now
-        r["age_h"] = max(0.0, (now - r["when"]).total_seconds() / 3600)
+        # Dec 14 2026: a missing publication time is no longer replaced by the build time (an old story must not look newly published).
+        r["nodate"] = r["when"] is None
+        r["age_h"] = 999.0 if r["nodate"] else max(0.0, (now - r["when"]).total_seconds() / 3600)
         k = (r["brand"], norm_t(r["t"]))
         if r["age_h"] > 36 or PUB_JUNK.search(r["t"]) or PUB_DEV.search(r["t"]) or PUB_FILLER.search(r["t"]) or PUB_FILLER_URL.search(r["u"]) or k in seen:
             continue
@@ -1165,7 +1168,7 @@ def publisher_headlines():
         ov = a["k"] & b["k"]
         return len(ov) >= 3 and len(ov) / max(1, min(len(a["k"]), len(b["k"]))) >= 0.45 and len(a["c"] & b["c"]) >= 1
     clusters = []
-    for r in sorted(rows, key=lambda r: r["age_h"]):
+    for r in sorted(rows, key=lambda r: (r["nodate"], r["age_h"])):
         for c in clusters:
             if any(same(r, o) for o in c):
                 c.append(r)
@@ -1178,7 +1181,7 @@ def publisher_headlines():
         for r in c:
             if r["brand"] not in pubs:
                 pubs.append(r["brand"])
-        lead = c[0]  # newest headline leads
+        lead = next((r for r in c if not r["nodate"]), c[0])  # newest headline with a known publication time leads
         n = len(pubs)
         age = lead["age_h"]
         # Breaking: fresh hard news. Either a breaking-news-service feed carried it (US / World / Politics desks) in the last BREAKING_MAX_H hours,
@@ -1190,7 +1193,7 @@ def publisher_headlines():
             lead = min(fresh_news, key=lambda r: r["age_h"])  # a breaking story is led by the news service that reported it, not a sports/business desk
             age = lead["age_h"]
         score = 52 + 9 * (n - 1) + max(0, 10 - age * 0.6) + (2 if lead["sec"] in BREAKING_SECS else 0) + (3 if brk else 0)
-        ago = "just now" if age < 1 else f"{int(round(age))}h ago"
+        ago = "publication time not given" if lead["nodate"] else ("just now" if age < 1 else f"{int(round(age))}h ago")
         if n >= 2:
             metric = f"Covered by {n} major publishers"
             note = f"{', '.join(pubs[:-1])} and {pubs[-1]} are all covering this story. Published by {lead['pub']} {ago}."
@@ -1199,7 +1202,7 @@ def publisher_headlines():
             note = f"Headline from {lead['pub']}, published {ago}."
         others = [r for r in c if r is not lead]
         hint = lead["hint"]
-        cd = cand(lead["t"], lead["u"], lead["pub"], "{0.scheme}://{0.netloc}/".format(urllib.parse.urlparse(lead["u"])), lead["when"].strftime("%Y-%m-%d"),
+        cd = cand(lead["t"], lead["u"], lead["pub"], "{0.scheme}://{0.netloc}/".format(urllib.parse.urlparse(lead["u"])), ("" if lead["nodate"] else lead["when"].strftime("%Y-%m-%d")),
                   metric, note, score, "headline", ctx=lead["t"], hint=hint, topic=lead["t"])
         cd["pubs"] = pubs
         cd["npubs"] = n

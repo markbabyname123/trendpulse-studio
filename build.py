@@ -200,10 +200,10 @@ SRC_HOME = {
     "The Free Press": "https://www.thefp.com/", "NewsNation": "https://www.newsnationnow.com/", "STAT": "https://www.statnews.com/",
     "Quartz": "https://qz.com/", "UPI": "https://www.upi.com/", "The Motley Fool": "https://www.fool.com/",
     "Tampa Bay Times": "https://www.tampabay.com/", "PBS NewsHour": "https://www.pbs.org/newshour/", "Financial Times": "https://www.ft.com/",
-    "FDA Recalls": "https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts", "SEC Press Releases": "https://www.sec.gov/newsroom/press-releases",
+    "FDA Recalls": "https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts", "FTC Press Releases": "https://www.ftc.gov/", "Federal Reserve Press Releases": "https://www.federalreserve.gov/", "SEC Press Releases": "https://www.sec.gov/newsroom/press-releases",
     "U.S. Federal Register (presidential documents)": "https://www.federalregister.gov/", "U.S. Department of Justice": "https://www.justice.gov/",
 }
-OFFICIAL_SRC = ("SEC Press Releases", "U.S. Department of Justice", "The White House", "FDA Recalls", "U.S. Federal Register")
+OFFICIAL_SRC = ("SEC Press Releases", "U.S. Department of Justice", "The White House", "FDA Recalls", "U.S. Federal Register", "FTC Press Releases", "Federal Reserve Press Releases")
 SRC_HOST_FIX = {"bbci.co.uk": "bbc.com", "eonline.com": "eonline.com", "statnews.com": "statnews.com"}
 DATA_SOURCES = [  # non-publisher sources in sources.SOURCES / the story pages (name, homepage, group)
     ("Google Trends (U.S. and 5 large states)", "https://trends.google.com/trends/", "trend"),
@@ -271,6 +271,28 @@ def sources_directory(industries):
                + "".join(f'<li><a href="{u}" rel="noopener nofollow" target="_blank">{esc(n)}</a></li>' for n, u, _ in off_data) + "</ul>")
     tr = [d for d in DATA_SOURCES if d[2] == "trend"]
     out.append(f'<h3>Trend, attention and chart data ({len(tr)})</h3><ul class="src-list">' + "".join(f'<li><a href="{u}" rel="noopener nofollow" target="_blank">{esc(n)}</a></li>' for n, u, _ in tr) + "</ul>")
+    # source registry (upgrade brief): owner, feed URL, terms, permitted use, attribution, last successful update, enabled
+    st_ok = {}
+    for x in S.PUB_STATUS:
+        st_ok[x["publisher"]] = st_ok.get(x["publisher"], False) or bool(x["ok"])
+    built = S.NOW.strftime("%Y-%m-%d %H:%M UTC")
+    rows_r = []
+    feed_by = {}
+    for name, url, sec, hint in S.PUB_FEEDS:
+        feed_by.setdefault(name, []).append(url)
+    for name in sorted(feed_by, key=str.lower):
+        if S.BANNED_PUB.search(name) or name not in pubs:
+            continue
+        official = name.startswith(OFFICIAL_SRC)
+        rows_r.append(f'<tr><td>{esc(name)}</td><td>{"U.S. government" if official else "Publisher"}</td><td>' + "<br>".join(f'<a href="{esc(u)}" rel="noopener nofollow" target="_blank">feed</a>' for u in feed_by[name]) +
+                      f'</td><td>Not reviewed yet</td><td>{"Primary-source material: headline + link to the original" if official else "Headline, publisher, time and link to the original; no article text"}</td>'
+                      f'<td>Named and linked to the original</td><td>{built if st_ok.get(name) else "not in the latest build"}</td><td>{"enabled" if st_ok.get(name) else "enabled (no items this build)"}</td></tr>')
+    for n, u, g in DATA_SOURCES:
+        rows_r.append(f'<tr><td>{esc(n)}</td><td>{"U.S. government" if g == "official" else "Platform / open data"}</td><td><a href="{u}" rel="noopener nofollow" target="_blank">source</a></td><td>Not reviewed yet</td>'
+                      f'<td>Names, counts and links only</td><td>Named and linked</td><td>{built}</td><td>enabled</td></tr>')
+    out.append('<h2 id="registry">Source registry</h2><p>Every configured source with its feed, permitted use and status. "Terms" is marked <i>Not reviewed yet</i> until the publisher\'s terms for commercial display have been checked. '
+               'Syndicated copies of one report are clustered into one story.</p>'
+               '<div style="overflow-x:auto"><table class="src"><tr><th>Source</th><th>Owner</th><th>Feed</th><th>Terms</th><th>Permitted use</th><th>Attribution</th><th>Last successful update</th><th>Status</th></tr>' + "".join(rows_r) + "</table></div>")
     return "\n".join(out), len(pubs) + len(DATA_SOURCES)
 
 
@@ -692,10 +714,36 @@ def peak_html(st):
     return ('<p class="badges">' + " ".join(bits) + "</p>") if bits else ""
 
 
+PRIMARY_PUBS = ("SEC Press Releases", "U.S. Department of Justice", "The White House", "FDA Recalls", "U.S. Federal Register", "FTC Press Releases", "Federal Reserve Press Releases",
+                "USGS", "NOAA", "CPSC", "openFDA", "FAA", "BLS", "FRED")
+OPINION_RX = re.compile(r"\b(opinion|op-ed|editorial|analysis|commentary|column)\b|^\s*(opinion|analysis)\s*[:|]|\bwhy .{3,80}\b(should|must|is wrong|is right)\b", re.I)
+RUMOR_RX = re.compile(r"\b(rumou?r(ed|s)?|reportedly|allegedly|unconfirmed|speculation|speculated|sources say|said to be)\b", re.I)
+SENSITIVE_RX = re.compile(r"\b(shooting|shot dead|killed|dead|death toll|deaths|dies|died|murder\w*|massacre|stabbing|crash|hostage\w*|suicid\w*|missing (child|girl|boy)|amber alert|abuse[sd]?|assault\w*|rape[sd]?)\b", re.I)
+
+
+def story_labels(st):
+    """Labels the upgrade brief asks for: single-source stories, primary-source material, and a caution on opinion, rumor or sensitive coverage."""
+    pub = pub_of(st)
+    out = []
+    if pub.startswith(PRIMARY_PUBS):
+        out.append('<p class="muted lbl-primary"><b>Primary source material.</b> This is an official release or record from ' + esc(pub) + ', not independent news coverage, and it is not by itself a sign of virality.</p>')
+    elif st.get("kind") == "headline":
+        cov = (st.get("metric") or "") + " " + (st.get("stat") or "")
+        multi = "Covered by" in cov or (st.get("xs") or 0) >= 2
+        if not multi:
+            out.append('<p class="muted lbl-single"><b>Single-source story:</b> reported by ' + esc(pub) + ' only in our feeds so far; no second publisher or platform signal has confirmed it yet.</p>')
+    t = st.get("title") or ""
+    flags = [n for n, rx in (("opinion or analysis", OPINION_RX), ("a rumor or unconfirmed report", RUMOR_RX), ("sensitive breaking coverage", SENSITIVE_RX)) if rx.search(t)]
+    if flags:
+        out.append('<p class="muted lbl-caution"><b>Check before posting:</b> this headline looks like ' + esc(", ".join(flags)) + '. The drafts below are templates built from the headline; verify the facts at the original source first.</p>')
+    return "".join(out)
+
+
 def story_extra(st, ind, rel, live, ind_by=None):
     ang = "".join(f'<div class="angle"><b>{esc(n)}</b><pre class="draft">{esc(t)}</pre></div>' for n, t in post_angles(st, ind, rel))
+    labels = story_labels(st)
     gt = '<p class="muted">Data source: <a href="https://www.google.com/trends" rel="noopener nofollow" target="_blank">Google Trends</a> (https://www.google.com/trends).</p>' if (st.get("source") or "").startswith("Google Trends") else ""
-    return (why_para(st, ind) + peak_html(st) + gt + explore_links(st, ind, ind_by) + '<h2>3 post angles</h2><p class="muted">Built from this story\'s real data. Edit before posting; the link points back to this page.</p>'
+    return (why_para(st, ind) + peak_html(st) + labels + gt + explore_links(st, ind, ind_by) + '<h2>3 post angles</h2><p class="muted">Built from this story\'s real data. Edit before posting; the link points back to this page.</p>'
             f'<div class="angles">{ang}</div>' + timeline_html(st, live))
 
 
@@ -1088,7 +1136,7 @@ def brk_block(data, upd, limit, fill_note=""):
         link = f"{SITE_URL}/story/{h['slug']}/"
         post = f"🚨 {h['title']}\n\nReported by {src}.\n\n{link}"
         lis += (f'<li class="brk-item"><div class="brk-main"><a class="brk-t" href="/story/{h["slug"]}/">{esc(h["title"])}</a>'
-                f'<span class="brk-m"><b>{esc(src)}</b> · <time data-ts="{pub_ts}">{esc(upd.strftime("%b %d %H:%M UTC"))}</time></span></div>'
+                f'<span class="brk-m"><b>{esc(src)}</b> · <time data-ts="{pub_ts}">published {esc((upd - dt.timedelta(hours=h.get("brk_age_h") or 0)).strftime("%b %d %H:%M UTC"))}</time></span></div>'
                 f'<div class="brk-act"><button type="button" class="brk-copy" data-copy="{esc(post)}">Copy post</button>'
                 f'<a class="brk-x" href="https://x.com/intent/post?text={q(post)}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>')
     if not lis:
@@ -1204,6 +1252,10 @@ def write_page(fill, path, title, desc, h1, intro, body, robots, footnote="", sc
     p = p.replace("</body>", ld_script(*objs) + "\n</body>", 1)
     os.makedirs(f"dist/{path}", exist_ok=True)
     open(f"dist/{path}/index.html", "w").write(p)
+
+
+HUB_TITLES = {"ai-tech": "Trending AI & Tech News Today & Post Ideas | Viral Post Ideas",
+              "business-startups": "Trending Startup & Business News & LinkedIn Post Ideas"}
 
 
 def fit_meta_pass():
@@ -1569,7 +1621,7 @@ def render(data, archive=None):
     home_hero = (f'<section class="hero wrap">\n  <h1>See what\'s going viral right now. Post about it before everyone else does.</h1>\n'
                  f'  <p>Live breakout searches, traffic spikes, trending debates and market moves from {nsrc} free public sources, sorted into {len(data["industries"])} industries and scored for viral potential. '
                  f'Pick a story and get Twitter/X, Facebook, and LinkedIn posts, hot takes, threads, polls, and newsletter blurbs written for you.</p>\n'
-                 f'  <div class="stats"><span><b id="statStories">{len(allitems)}</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n'
+                 f'  <div class="stats"><span><b id="statStories">{len(allitems)}</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Trend scores refreshed {esc(upd_txt)}</span><span>Breaking news refreshes every 5 min</span></div>\n'
                  f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n</section>')
     _top10 = [x for x in (data.get("home") or top) if x.get("slug")][:10]
     home = {"{{TITLE}}": esc(HOME_TITLE), "{{PICKED}}": pick_html(_top10[0]) if _top10 else "Pick any story to generate posts.",
@@ -1625,6 +1677,18 @@ def render(data, archive=None):
         if st["slug"] not in slug_seen:
             slug_seen.add(st["slug"])
             keep.append(st)
+    # Dec 14 2026: archived stories keep the category they were given when first seen; re-check the ones filed under Consumer Products & Recalls
+    # only because of the memory verb "recalls" (e.g. "star recalls heartbreaking moment"). URLs do not change.
+    _fixed = 0
+    for st in keep:
+        if st.get("ind") == "consumer-products-recalls" and I.MEMORY_RECALL.search(st.get("title") or ""):
+            ranked_i = [k for k, _ in I.classify(st.get("topic") or st["title"], st.get("ctx", ""), st.get("hint"), st.get("weak", "")) if k != "consumer-products-recalls"]
+            if not ranked_i and (st.get("source") or "").startswith(("Page Six", "TMZ", "E! News", "People", "Variety", "Deadline", "New York Post", "Entertainment")):
+                ranked_i = ["entertainment-pop-culture"]   # celebrity memory stories with no other keyword
+            if ranked_i:
+                st["ind"] = ranked_i[0]
+                _fixed += 1
+    print(f"Archive categories corrected (memory-verb recalls): {_fixed}")
     ind_by_key = {i["key"]: i for i in data["industries"]}
     ENT.clear()
     for _st in keep:
@@ -1759,8 +1823,17 @@ def render(data, archive=None):
             f'<li><a class="t" href="/story/{x["slug"]}/">{esc(x["title"])}</a><span class="m">{esc((x.get("source") or "").split(" · ")[0])} · {esc(x.get("seen", ""))}</span></li>' for x in more_arch) +
             '</ol><p><a href="/archive/">Browse the full story archive →</a></p>') if more_arch else ""
         _dl = " · ".join(f'<a href="/industry/{i["key"]}/{d}/">{fmt_day(d)}</a>' for d in sorted({x.get("first_seen") or x.get("seen") for x in by_ind.get(i["key"], [])} - {None, ""}, reverse=True)[:7])
+        _top = sorted(i["items"], key=lambda x: -x["score"])[:1]
+        if _top:
+            _t = _top[0]
+            blk = (f'<h2>Example draft: {esc(i["label"])}</h2><p>Built from today\'s top {esc(i["label"])} story, <a href="/story/{_t["slug"]}/">{esc(_t["title"])}</a> ({esc(pub_of(_t))}). '
+                   f'<a href="/?id={urllib.parse.quote(_t["id"])}">Open it in the studio to edit, remix and copy the draft →</a></p><pre class="draft">{esc(x_text(_t))}</pre>'
+                   f'<h3>LinkedIn version</h3><pre class="draft">{esc(li_text(_t))}</pre>') + blk
         blk += f'<h2>{esc(i["label"])} by day</h2><p class="arch-days">{_dl}</p><p class="muted">Post ideas: ' + " · ".join(f'<a href="/ideas/{k}/{i["key"]}/">{lab}</a>' for k, lab in PLATFORMS) + "</p>"
         pg_i = open(fp).read().replace("<!--ARCHIVE-->", blk)
+        if i["key"] in HUB_TITLES:
+            pg_i = re.sub(r"<title>[^<]*</title>", "<title>" + esc(HUB_TITLES[i["key"]]) + "</title>", pg_i, count=1)
+            pg_i = re.sub(r'(<meta property="og:title" content=")[^"]*(")', lambda m: m.group(1) + esc(HUB_TITLES[i["key"]]) + m.group(2), pg_i, count=1)
         open(fp, "w").write(pg_i)
     open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
     open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs

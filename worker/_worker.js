@@ -219,7 +219,7 @@ async function buildBreaking(env, url) {
   if (!out.length && stale.length) {
     return { generated: new Date(now).toISOString(), live: false, feeds_ok: ok, feeds_total: FEEDS.length, refresh_seconds: TTL, site: SITE, note: "Live feeds unavailable; showing the last site build (" + (updated || "") + ").",
       items: stale.slice(0, MAX_ITEMS).map((s) => { const link = `${SITE}/story/${s.slug}/`; const it = { title: s.title, source: (s.source || "").split(" · ")[0], also: [] };
-        return { id: s.id, title: s.title, source: it.source, also: [], url: s.url, published: updated || null, age_min: null, slug: s.slug, link, drafts: drafts(it, link) }; }) };
+        return { id: s.id, title: s.title, source: it.source, also: [], url: s.url, published: null, age_min: null, slug: s.slug, link, drafts: drafts(it, link) }; }) };
   }
   return { generated: new Date(now).toISOString(), live: true, feeds_ok: ok, feeds_total: FEEDS.length, refresh_seconds: TTL, site: SITE, count: out.length, items: out };
 }

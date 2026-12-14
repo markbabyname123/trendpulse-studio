@@ -82,8 +82,15 @@ OLD = {"tech": "ai-tech", "business": "business-startups", "finance": "investing
        "health": "health-longevity", "culture": "entertainment-pop-culture"}
 
 
+MEMORY_RECALL = re.compile(r"\b(?:doesn'?t|does not|didn'?t|did not|can'?t|cannot|couldn'?t|don'?t)\s+recall\b|"
+                          r"\brecalls\s+(?:her|his|their|my|our|its\s+own|the\s+(?:moment|day|night|time|first|last)|when|how|why|being|growing|filming|meeting|working|making|seeing|getting|living|playing)\b|"
+                          r"\b(?:star|actor|actress|singer|host|player|coach|anchor|author|survivor|witness|mom|dad|mother|father)\s+recalls\b|"
+                          r"\brecalls\b(?![^.]*\b(?:due to|because|risk|hazards?|injur\w*|voluntar\w*|safety|contamination|defect\w*|million|units)\b)(?!\s+(?:about|certain|more|over|nearly|around|up\s+to|[\d.,]+|all|its)\b)", re.I)
+
+
 def hits(text):
     t = (text or "").lower()
+    t = MEMORY_RECALL.sub(" ", t)   # "Mary Cosby recalls heartbreaking moment", "doesn't recall": memory, not a product recall
     out = {}
     for k in KEYS:
         n = len(set(m.group(0) for m in RX[k].finditer(t)))
