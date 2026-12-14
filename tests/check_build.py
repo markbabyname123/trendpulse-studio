@@ -205,10 +205,26 @@ check(bool(_archidx) and 'content="index, follow"' in _archidx and all(f'href="/
       and "https://viralpostideas.com/archive/</loc><lastmod>" in _sm and 'href="/archive/"' in open("dist/index.html").read(),
       f"/archive/ + {len(_days)} daily archive pages exist, indexable, in sitemap, linked from the homepage footer")
 _arch_pages = [f"dist/story/{a['slug']}/index.html" for a in _arch if _o.path.exists(f"dist/story/{a['slug']}/index.html")]
-_badld = [p for p in _arch_pages if '"Article"' not in open(p).read() or '"BreadcrumbList"' not in open(p).read()
+_badld = [p for p in _arch_pages if '"NewsArticle"' not in open(p).read() or '"BreadcrumbList"' not in open(p).read()
           or 'content="index, follow"' not in open(p).read() or 'href="/archive/"' not in open(p).read()]
-check(not _badld, f"every story page is index,follow with Article + BreadcrumbList JSON-LD and an archive link ({len(_badld)} bad)")
+check(not _badld, f"every story page is index,follow with NewsArticle + BreadcrumbList JSON-LD and an archive link ({len(_badld)} bad)")
 check("git push origin HEAD:main" in _wf and "git add data/story-archive.json" in _wf and '"data/story-archive.json"]' in _wf,
       "refresh.yml commits data/story-archive.json back to main without re-triggering itself")
+
+# Dec 14 2026 SEO upgrades: news sitemap, IndexNow key file, real 404 page, related stories, NewsArticle fields
+_ns = open("dist/news-sitemap.xml").read()
+check("<news:publication_date>" in _ns and "<news:name>Viral Post Ideas</news:name>" in _ns and "news-sitemap.xml" in open("dist/robots.txt").read() and "/sitemap.xml" in open("dist/robots.txt").read(),
+      "news-sitemap.xml lists recent stories with news: tags and robots.txt references both sitemaps")
+_key = re.search(r'KEY = "([0-9a-f]{32})"', open("scripts/indexnow.py").read()).group(1)
+check(open(f"dist/{_key}.txt").read() == _key, "IndexNow key file is at the site root and matches scripts/indexnow.py")
+check(os.path.exists("dist/404.html") and 'noindex' in open("dist/404.html").read(), "dist/404.html exists so unknown URLs return a real 404")
+_sp = sorted(glob.glob("dist/story/*/index.html"))[:300]
+_norel = [p for p in _sp if "<h2>Related stories</h2>" not in open(p).read()]
+_nold = [p for p in _sp if '"datePublished"' not in open(p).read() or '"publisher"' not in open(p).read() or '"image"' not in open(p).read() or '"dateModified"' not in open(p).read()]
+check(len(_norel) <= len(_sp) * 0.02 and not _nold, f"story pages carry Related stories links ({len(_norel)}/{len(_sp)} without) and full NewsArticle fields ({len(_nold)} bad)")
+_pg = [p for p in glob.glob("dist/**/index.html", recursive=True)]
+_noimg = [p for p in _pg if 'twitter:card' not in open(p).read() or 'og:image"' not in open(p).read()]
+_nocan = [p for p in _pg if 'rel="canonical"' not in open(p).read()]
+check(not _noimg and not _nocan, f"every page has og:image + twitter:card ({len(_noimg)} missing) and a canonical ({len(_nocan)} missing)")
 
 sys.exit(0 if ok else 1)

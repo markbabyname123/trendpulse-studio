@@ -59,6 +59,10 @@ jobs:
           # carry the 4-hourly rank history + Wikipedia/Wikidata lookup cache forward to the next scheduled build
           gh release upload current dist/data/rank_history.json dist/data/enrich_cache.json --clobber
           date -u +%FT%TZ > built-at.txt && gh release upload current built-at.txt --clobber
+      - name: List new and changed URLs for IndexNow
+        run: |
+          python scripts/indexnow.py urls
+          gh release upload current indexnow-urls.json --clobber
       - name: Persist the story archive to main (keeps every past /story/ page live for SEO)
         if: github.ref == 'refs/heads/main'
         run: |
@@ -76,3 +80,18 @@ jobs:
       - name: Keepalive (stop GitHub disabling this schedule after 60 idle days)
         if: always()
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/refresh.yml/enable" || true
+  indexnow:
+    # Ping IndexNow (api.indexnow.org, shared with Bing) with the new and changed URLs once the Cloudflare deploy
+    # (civic-sites/trendpulse-deploy.yml, ~15 minutes after this build) is serving this build. Skipped on push runs, which are not auto-deployed.
+    needs: build
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Download the URL list from this build
+        run: gh release download current -p indexnow-urls.json --clobber
+      - name: Wait for the deploy, then ping IndexNow
+        run: python scripts/indexnow.py ping

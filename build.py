@@ -14,6 +14,7 @@ import phase2 as P
 
 SITE_NAME = os.environ.get("SITE_NAME", "Viral Post Ideas")
 SITE_URL = os.environ.get("SITE_URL", "https://viralpostideas.com").rstrip("/")
+INDEXNOW_KEY = "f9c9d9b49007066ea1850418ec16c85d"   # public by design: IndexNow verifies it by fetching SITE_URL/<key>.txt
 PER = 12          # stories per industry
 TOP = 40          # stories in "Most Viral Right Now"
 MIN_SOURCES = 10  # fewer live sources than this and the build stops (live site keeps its last data)
@@ -459,6 +460,37 @@ def og_image_tags(path, alt):
             f'<meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
             f'<meta property="og:image:alt" content="{esc(alt)}">'
             f'<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{u}"><meta name="twitter:image:alt" content="{esc(alt)}">')
+
+
+_REL_STOP = set("that this with from after over into their they have what will your says said just more about than then when were been also them these those could would should while where which there here only most some such very much many make made like back down off out for and the are was has had not but you all can its our new now how why who".split())
+
+
+def _kw(title):
+    return {w for w in re.findall(r"[a-z0-9]{4,}", (title or "").lower()) if w not in _REL_STOP}
+
+
+def story_desc(st, ind):
+    """Meta description for a story page: the factual lead line without stale relative times ("34h ago") or repeated publisher names,
+    then the Viral Score and what the page offers. Never repeats the same fact twice."""
+    pub = (st.get("source") or "").split(" · ")[0].strip()
+    nw = st.get("news")
+    if nw:
+        lead = why_text(st)
+    else:
+        lead = (st.get("note") or "").strip()
+        lead = re.sub(r",? ?(published|updated) (just now|\d+ ?[hdm]\w* ago)", "", lead)
+        lead = re.sub(r"\b(just now|\d+ ?[hdm] ago)\b", "", lead)
+        lead = re.sub(r"\s*·\s*(from )?" + re.escape(pub) + r"\b", "", lead) if pub else lead
+        lead = re.sub(r"\s+([.,])", r"\1", re.sub(r"\s{2,}", " ", lead)).strip(" ·")
+    if st.get("date") and re.match(r"\d{4}-\d{2}-\d{2}$", st["date"]) and st["date"] not in lead:
+        lead = lead.rstrip(".") + f" ({st['date']})."
+    if lead and not lead.endswith((".", "!", "?", ")")):
+        lead += "."
+    tail = f" Viral Score {st['score']}/100 in {ind['label']}. Read the source and copy ready-to-post X, LinkedIn and newsletter drafts."
+    room = 300 - len(tail)
+    if len(lead) > room:
+        lead = lead[:room].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return (lead + tail).strip()
 
 
 def og_desc(st):
@@ -1072,12 +1104,25 @@ def render(data, archive=None):
     ind_by_key = {i["key"]: i for i in data["industries"]}
     story_urls, thin = [], []
     story_meta = []
+    rel_buckets = {}
+    for _st in keep:
+        rel_buckets.setdefault(_st.get("ind") or data["industries"][0]["key"], []).append((_st, _kw(_st["title"])))
+
+    def related_stories(st, key, skip, n=6):
+        """Same-industry stories (live + archived) ranked by shared title keywords, then recency; skips ones the page already links to."""
+        mine = _kw(st["title"])
+        cands = [(len(mine & kw), o) for o, kw in rel_buckets.get(key, []) if o["slug"] != st["slug"] and o["slug"] not in skip]
+        cands.sort(key=lambda c: (-c[0], -(c[1].get("score") or 0)))
+        pick = [o for sc, o in cands if sc > 0][:n]
+        if len(pick) < n:
+            pick += [o for sc, o in sorted(cands, key=lambda c: (c[1].get("seen", ""), c[1].get("score") or 0), reverse=True) if o not in pick][:n - len(pick)]
+        return pick
     og_jobs = []
     for st in keep:
         ind = ind_by_key.get(st.get("ind")) or data["industries"][0]
         url = f"{SITE_URL}/story/{st['slug']}/"
         title = st["title"]   # the story headline itself (share previews and browser tabs show the headline)
-        desc = f"{why_text(st)} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
+        desc = story_desc(st, ind) if st.get("note") else st["title"]
         old = "" if st["id"] in live_ids else f'<p class="muted arch-badge">🗄️ Archived from <a href="/archive/{esc(st.get("seen", ""))}/">{esc(st.get("seen", ""))}</a> · <a href="/">See today\'s trending stories</a> · <a href="/archive/">Story archive</a></p>'
         hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">Viral Post Ideas</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
                 f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}{story_facts(st, ind)}<p>Pick a draft style below and post about it.</p>{old}\n'
@@ -1087,10 +1132,16 @@ def render(data, archive=None):
                 f'{("<p class=" + chr(34) + "statline" + chr(34) + ">📈 " + esc(st["stat"]) + "</p>") if st.get("stat") else ""}\n'
                 f'  {context_html(st)}\n</section>')
         rel = [x for x in ind["items"] if x["id"] != st["id"]][:8]
+        rel_skip = {x["slug"] for x in ind["items"][:8]} | {x["slug"] for x in (data.get("home") or [])[:7] if x.get("slug")}
+        relx = related_stories(st, st.get("ind") or ind["key"], rel_skip)
+        related = ('<h2>Related stories</h2><section class="seo-sec"><ol>' + "".join(
+            f'<li><a class="t" href="/story/{o["slug"]}/">{esc(o["title"])}</a><span class="m">{esc((o.get("source") or "").split(" · ")[0])}{" · " + esc(o.get("seen", "")) if o.get("seen") else ""}</span></li>' for o in relx) +
+            '</ol></section>') if relx else ""
         more = (f'<h2>More {esc(ind["label"])} stories trending now</h2><section class="seo-sec"><ol>' + "".join(item_li(x, ind["key"]) for x in rel) +
                 f'</ol></section><p><a href="/industry/{ind["key"]}/">All {esc(ind["label"])} trends →</a></p>') if rel else ""
         top_now = [x for x in (data.get("home") or []) if x.get("slug") and x["id"] != st["id"]][:6]
         more += ((f'<h2>Trending on Viral Post Ideas today</h2><section class="seo-sec"><ol>' + "".join(item_li(x, x.get("ind", "")) for x in top_now) + "</ol></section>") if top_now else "")
+        more = related + more
         more += (f'<p><a href="/">Today\'s trending stories →</a> · <a href="/archive/">Story archive</a> · '
                  f'<a href="/archive/{esc(st.get("seen", day))}/">Stories from {esc(st.get("seen", day))}</a></p>')
         slice_ = {"site": data["site"], "updated": data["updated"], "sources": data["sources"],
@@ -1103,17 +1154,19 @@ def render(data, archive=None):
                      "{{EXTRA_META}}": f'<meta property="article:modified_time" content="{esc(data["updated"] if st["id"] in live_ids else st.get("seen", day))}">' + og_image_tags(f"/og/story/{st['slug']}.png", st["title"])}.items():
             pg = pg.replace(a, b)
         ld = {"@context": "https://schema.org", "@graph": [
-            {"@type": "Article", "headline": st["title"][:110], "description": og_desc(st), "url": url,
-             "mainEntityOfPage": url, "image": f"{SITE_URL}/og/story/{st['slug']}.png",
+            {"@type": "NewsArticle", "headline": st["title"][:110], "description": re.sub(r" · Published (just now|\d+[hd] ago)", "", og_desc(st)), "url": url, "inLanguage": "en", "isAccessibleForFree": True,
+             "mainEntityOfPage": {"@type": "WebPage", "@id": url},
+             "image": {"@type": "ImageObject", "url": f"{SITE_URL}/og/story/{st['slug']}.png", "width": 1200, "height": 630},
              "datePublished": st.get("first_seen") or st.get("seen", day), "dateModified": st.get("seen", day),
              "author": {"@type": "Organization", "name": "Viral Post Ideas", "url": SITE_URL + "/"},
              "publisher": {"@type": "Organization", "name": "Viral Post Ideas", "url": SITE_URL + "/"},
-             "isBasedOn": st.get("url") or None, "articleSection": ind["label"]},
+             "isBasedOn": ({"@type": "CreativeWork", "url": st["url"], "name": st["title"], "publisher": {"@type": "Organization", "name": (st.get("source") or "").split(" · ")[0]}} if st.get("url") else None),
+             "sourceOrganization": ({"@type": "Organization", "name": (st.get("source") or "").split(" · ")[0]} if st.get("source") else None),
+             "articleSection": ind["label"]},
             {"@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + "/"},
-                {"@type": "ListItem", "position": 2, "name": "Story archive", "item": SITE_URL + "/archive/"},
-                {"@type": "ListItem", "position": 3, "name": st.get("seen", day), "item": f"{SITE_URL}/archive/{st.get('seen', day)}/"},
-                {"@type": "ListItem", "position": 4, "name": st["title"], "item": url}]}]}
+                {"@type": "ListItem", "position": 2, "name": ind["label"], "item": f"{SITE_URL}/industry/{ind['key']}/"},
+                {"@type": "ListItem", "position": 3, "name": st["title"], "item": url}]}]}
         ld["@graph"][0] = {k: v for k, v in ld["@graph"][0].items() if v}
         pg = pg.replace("</head>", '<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
         pg = pg.replace("{{BREAKING}}", "").replace("{{HERO}}", hero).replace("{{SEO_LISTS}}", more).replace("{{DATA}}", ds(slice_))
@@ -1173,7 +1226,38 @@ def render(data, archive=None):
              "new_sources": {x["name"]: x["items"] for x in data["sources"] if x["name"] in ("OpenAlex new research", "SEC EDGAR major 8-K events", "Apple Music / Podcasts / Books / App Store charts", "Federal Register (significant only)", "U.S. Treasury debt", "SEC EDGAR IPO filings")}}
     json.dump(stats, open("dist/data/build_stats.json", "w"), indent=1)
     print("context:", stats)
-    open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
+    # industry hubs: deep links into the newest archived stories of each industry (live ones are already listed above them)
+    by_ind = {}
+    for st in sorted(story_meta, key=lambda x: (x.get("seen", ""), x.get("score") or 0), reverse=True):
+        by_ind.setdefault(st.get("ind"), []).append(st)
+    for i in data["industries"]:
+        fp = f"dist/industry/{i['key']}/index.html"
+        live_slugs = {x["slug"] for x in i["items"]}
+        more_arch = [x for x in by_ind.get(i["key"], []) if x["slug"] not in live_slugs][:30]
+        blk = ('<h2>Recent ' + esc(i["label"]) + ' stories from the archive</h2><ol class="trend-list static">' + "".join(
+            f'<li><a class="t" href="/story/{x["slug"]}/">{esc(x["title"])}</a><span class="m">{esc((x.get("source") or "").split(" · ")[0])} · {esc(x.get("seen", ""))}</span></li>' for x in more_arch) +
+            '</ol><p><a href="/archive/">Browse the full story archive →</a></p>') if more_arch else ""
+        pg_i = open(fp).read().replace("<!--ARCHIVE-->", blk)
+        open(fp, "w").write(pg_i)
+    # Google News sitemap: stories published in the last 48 hours (date-level precision)
+    d0 = dt.datetime.strptime(day, "%Y-%m-%d").date()
+    news = []
+    for st in story_meta:
+        pd = st.get("date") if re.match(r"\d{4}-\d{2}-\d{2}$", st.get("date") or "") else (st.get("first_seen") or st.get("seen"))
+        try:
+            age = (d0 - dt.datetime.strptime(pd, "%Y-%m-%d").date()).days
+        except Exception:
+            continue
+        if 0 <= age <= 2:
+            news.append((pd, st))
+    news.sort(key=lambda x: (x[0], x[1].get("score") or 0), reverse=True)
+    open("dist/news-sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' +
+        "".join(f'<url><loc>{SITE_URL}/story/{st["slug"]}/</loc><news:news><news:publication><news:name>Viral Post Ideas</news:name><news:language>en</news:language></news:publication>'
+                f'<news:publication_date>{pd}</news:publication_date><news:title>{html.escape(st["title"], quote=False)}</news:title></news:news></url>' for pd, st in news[:1000]) + "</urlset>\n")
+    print("news sitemap:", min(len(news), 1000), "stories")
+    open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
+    open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs
+    open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\nSitemap: {SITE_URL}/news-sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
 
