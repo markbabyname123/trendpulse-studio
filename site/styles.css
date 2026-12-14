@@ -147,3 +147,5 @@ nav a.nav-brk{color:#fff;background:#b91c1c;border:1px solid #ef4444;border-radi
 pre.draft{white-space:pre-wrap;word-break:break-word;margin:6px 0;padding:8px 10px;border-radius:8px;background:rgba(148,163,184,.1);font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
 .timeline{margin:6px 0 16px;padding-left:20px}
 .timeline li{margin:4px 0}
+
+.src-list{columns:3 220px;padding-left:18px;margin:6px 0 14px}.src-list li{break-inside:avoid;margin:2px 0}

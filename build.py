@@ -191,6 +191,89 @@ def freshen(c, prev_ids):
     return c
 
 
+
+# ---- /sources/: every active publisher feed, generated from sources.PUB_FEEDS so future feeds appear automatically
+SRC_HOME = {
+    "BBC News": "https://www.bbc.com/news", "BBC Sport": "https://www.bbc.com/sport", "Breitbart": "https://www.breitbart.com/",
+    "CoinDesk": "https://www.coindesk.com/", "ZeroHedge": "https://www.zerohedge.com/", "DW": "https://www.dw.com/en/",
+    "MarketWatch": "https://www.marketwatch.com/", "The Wall Street Journal": "https://www.wsj.com/", "E! News": "https://www.eonline.com/",
+    "The Free Press": "https://www.thefp.com/", "NewsNation": "https://www.newsnationnow.com/", "STAT": "https://www.statnews.com/",
+    "Quartz": "https://qz.com/", "UPI": "https://www.upi.com/", "The Motley Fool": "https://www.fool.com/",
+    "Tampa Bay Times": "https://www.tampabay.com/", "PBS NewsHour": "https://www.pbs.org/newshour/", "Financial Times": "https://www.ft.com/",
+    "FDA Recalls": "https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts", "SEC Press Releases": "https://www.sec.gov/newsroom/press-releases",
+    "U.S. Federal Register (presidential documents)": "https://www.federalregister.gov/", "U.S. Department of Justice": "https://www.justice.gov/",
+}
+OFFICIAL_SRC = ("SEC Press Releases", "U.S. Department of Justice", "The White House", "FDA Recalls", "U.S. Federal Register")
+SRC_HOST_FIX = {"bbci.co.uk": "bbc.com", "eonline.com": "eonline.com", "statnews.com": "statnews.com"}
+DATA_SOURCES = [  # non-publisher sources in sources.SOURCES / the story pages (name, homepage, group)
+    ("Google Trends (U.S. and 5 large states)", "https://trends.google.com/trends/", "trend"),
+    ("Wikimedia pageviews (breakout spikes, 30-day charts)", "https://wikimedia.org/api/rest_v1/", "trend"),
+    ("Bluesky trending topics", "https://bsky.app/", "trend"),
+    ("Mastodon trending links", "https://mastodon.social/", "trend"),
+    ("Spaceflight News API", "https://spaceflightnewsapi.net/", "trend"),
+    ("Launch Library 2 (The Space Devs)", "https://thespacedevs.com/", "trend"),
+    ("Apple Music, Podcasts and App Store charts", "https://www.apple.com/apple-music/", "trend"),
+    ("USGS earthquakes", "https://earthquake.usgs.gov/", "official"),
+    ("NOAA National Weather Service alerts", "https://www.weather.gov/", "official"),
+    ("FAA airport status", "https://www.fly.faa.gov/", "official"),
+    ("CPSC recalls", "https://www.cpsc.gov/Recalls", "official"),
+    ("openFDA Class I food and drug recalls", "https://open.fda.gov/", "official"),
+    ("BLS jobs data", "https://www.bls.gov/", "official"),
+    ("FRED (Freddie Mac mortgage rate, 10-year Treasury yield)", "https://fred.stlouisfed.org/", "official"),
+]
+
+
+def src_home(name, url):
+    if name in SRC_HOME:
+        return SRC_HOME[name]
+    host = urllib.parse.urlparse(url).netloc.lower()
+    parts = host.split(".")
+    if len(parts) > 2 and parts[0] in ("feeds", "rss", "feed", "api", "moxie", "search", "www"):
+        parts = parts[1:]
+    if parts and parts[0] == "www":
+        parts = parts[1:]
+    return "https://www." + ".".join(parts) + "/" if len(parts) == 2 else "https://" + ".".join(parts) + "/"
+
+
+def sources_directory(industries):
+    labels = {i["key"]: (i["emoji"], i["label"]) for i in industries}
+    pubs = {}
+    for name, url, sec, hint in S.PUB_FEEDS:
+        if S.BANNED_PUB.search(name):
+            continue
+        if name.startswith(S.DROPPED_SRC) and not name.startswith("U.S. Federal Register"):
+            continue
+        p = pubs.setdefault(name, {"url": url, "hints": [], "secs": set()})
+        p["secs"].add(sec)
+        if hint and hint not in p["hints"]:
+            p["hints"].append(hint)
+    wire, niche, official = [], {}, []
+    for name, p in pubs.items():
+        if name.startswith(OFFICIAL_SRC):
+            official.append((name, p))
+        elif p["hints"] and not (p["secs"] & {"top", "breaking"} and any(h is None for h in [f[3] for f in S.PUB_FEEDS if f[0] == name and f[2] in ("top", "breaking")])):
+            # a publisher that also has a general top/breaking feed (e.g. NPR) is general news, not a niche outlet
+            niche.setdefault(p["hints"][0], []).append((name, p))
+        else:
+            wire.append((name, p))
+    def li(name, p, extra=""):
+        return f'<li><a href="{esc(src_home(name, p["url"]))}" rel="noopener nofollow" target="_blank">{esc(name)}</a>{extra}</li>'
+    out = [f'<h2 id="all-sources">Every active source ({len(pubs) + len(DATA_SOURCES)})</h2>',
+           '<p>Generated from the feed list the build uses, so newly added sources appear here automatically. We keep the headline, publisher, time and a link to the original only.</p>',
+           f'<h3>Wire services and news outlets ({len(wire)})</h3><ul class="src-list">' + "".join(li(n, p) for n, p in sorted(wire, key=lambda x: x[0].lower())) + "</ul>",
+           f'<h3>Niche outlets by industry ({sum(len(v) for v in niche.values())})</h3>']
+    for key in [i["key"] for i in industries] + [k for k in niche if k not in labels]:
+        if key in niche:
+            em, lab = labels.get(key, ("", key))
+            out.append(f'<h4><a href="/industry/{key}/">{em} {esc(lab)}</a></h4><ul class="src-list">' + "".join(li(n, p) for n, p in sorted(niche[key], key=lambda x: x[0].lower())) + "</ul>")
+    off_data = [d for d in DATA_SOURCES if d[2] == "official"]
+    out.append(f'<h3>Official and government sources ({len(official) + len(off_data)})</h3><ul class="src-list">' + "".join(li(n, p) for n, p in sorted(official, key=lambda x: x[0].lower()))
+               + "".join(f'<li><a href="{u}" rel="noopener nofollow" target="_blank">{esc(n)}</a></li>' for n, u, _ in off_data) + "</ul>")
+    tr = [d for d in DATA_SOURCES if d[2] == "trend"]
+    out.append(f'<h3>Trend, attention and chart data ({len(tr)})</h3><ul class="src-list">' + "".join(f'<li><a href="{u}" rel="noopener nofollow" target="_blank">{esc(n)}</a></li>' for n, u, _ in tr) + "</ul>")
+    return "\n".join(out), len(pubs) + len(DATA_SOURCES)
+
+
 def main():
     results, status = run_sources()
     live = sum(1 for s in status if s["ok"])
@@ -1519,7 +1602,9 @@ def render(data, archive=None):
         open(f"dist/industry/{i['key']}/index.html", "w").write(p)
         urls.append(f"{SITE_URL}/industry/{i['key']}/")
     rows = "".join(f'<tr><td>{esc(s["name"])}</td><td>{"✅ live" if s["ok"] else "⏸ skipped this run"}</td><td>{s["items"]}</td></tr>' for s in data["sources"])
-    open("dist/sources/index.html", "w").write(fill(open("site/sources/index.html").read()).replace("{{SRC_ROWS}}", rows))
+    _dir, _nsrc_listed = sources_directory(data["industries"])
+    print(f"Sources page: {_nsrc_listed} sources listed")
+    open("dist/sources/index.html", "w").write(fill(open("site/sources/index.html").read()).replace("{{SRC_ROWS}}", rows).replace("<!--DIRECTORY-->", _dir))
     day = upd.strftime("%Y-%m-%d")
 
     # ---- story pages: /story/<slug>/ for every current story plus recently seen ones (the archive)
