@@ -92,10 +92,17 @@ def hits(text):
     return out
 
 
+PRIMARY_RULES = [
+    (re.compile(r"army.{0,3}navy|\b(nfl|nba|nhl|mlb|mls|ncaa|wnba|ufc|wwe|pga|fifa|super bowl|world series|stanley cup|march madness|premier league|champions league|touchdowns?|quarterbacks?)\b", re.I), "sports-athletics"),
+    (re.compile(r"\b(blasts?(?! off)|explosions?|bombings?|air ?strikes?|missiles?|drug war|war on drugs|drug trafficking|cartels?|narco\w*|gunmen|hostages?|terror\w*|massacre|coup|invasion|ceasefire|shelling|insurgen\w*)\b", re.I), "legal-policy"),
+]
+
+
 def classify(topic, ctx="", hint=None, weak=""):
     """Rank industries for a story: words in the topic count double, then supporting context, then the source's natural home.
     Weak context (e.g. the headlines behind a search spike) is only used when nothing else matches.
     Returns [(industry, score), ...] best first."""
+    forced = next((k for rx, k in PRIMARY_RULES if rx.search(topic or "")), None)
     sc = {}
     for k, n in hits(topic).items():
         sc[k] = sc.get(k, 0) + 2 * n
@@ -105,5 +112,7 @@ def classify(topic, ctx="", hint=None, weak=""):
         sc = hits(weak)
     if hint:
         for h in ([hint] if isinstance(hint, str) else hint):
-            sc[h] = sc.get(h, 0) + 1.5
+            sc[h] = sc.get(h, 0) + (4 if h in ("sports-athletics", "gaming-esports") else 1.5)
+    if forced:
+        sc[forced] = max(sc.values(), default=0) + 50   # Dec 14 2026: keyword rule wins, so Army-Navy is Sports and conflict/crime news is Legal & Policy
     return sorted(sc.items(), key=lambda kv: (-kv[1], KEYS.index(kv[0])))

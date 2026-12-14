@@ -15,7 +15,8 @@
   }
   const xUrl = (t) => "https://x.com/intent/post?text=" + encodeURIComponent(t);
   function render(items) {
-    const shown = limit ? items.slice(0, limit) : items;
+    const shown = (limit ? items.filter((it) => it && it.title && (it.slug || it.url)).slice(0, limit) : items.filter((it) => it && it.title && (it.slug || it.url)));
+    if (!shown.length) return;
     list.innerHTML = shown.map((it) => {
       const d = it.drafts || {}, post = d.x || ("🚨 " + it.title + "\n\n" + (it.link || SITE + "/breaking-news/"));
       const also = it.also && it.also.length ? ` <span class="also">· also ${esc(it.also.slice(0, 3).join(", "))}</span>` : "";
@@ -27,6 +28,7 @@
         (!limit && d.linkedin ? `<button type="button" class="brk-copy" data-copy="${esc(d.linkedin)}">LinkedIn</button>` : "") +
         `<a class="brk-x" href="${esc(xUrl(post))}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>`;
     }).join("");
+    tick();
   }
   async function load(manual) {
     if (busy) return;

@@ -49,6 +49,8 @@ const FEEDS = [
   // Added Dec 14 2026 (Daniel's SEO checklist): more official public RSS feeds, live-tested HTTP 200 with fresh items.
   ["Semafor", "https://www.semafor.com/rss.xml"],
   ["DW", "https://rss.dw.com/xml/rss-en-top"],
+  ["UPI", "https://rss.upi.com/news/top_news.rss"],
+  ["NewsNation", "https://www.newsnationnow.com/feed/"],
   ["France 24", "https://www.france24.com/en/rss"],
   ["The Daily Beast", "https://www.thedailybeast.com/arc/outboundfeeds/rss/articles/"],
   ["PBS NewsHour", "https://www.pbs.org/newshour/feeds/rss/headlines"],

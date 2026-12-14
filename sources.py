@@ -998,6 +998,20 @@ PUB_FEEDS = [
     ("SEC Press Releases", "https://www.sec.gov/news/pressreleases.rss", "business", "investing-markets"),
     ("U.S. Department of Justice", "https://www.justice.gov/news/rss?type=press_release&m=1", "legal", "legal-policy"),
     ("The White House", "https://www.whitehouse.gov/news/feed/", "legal", "legal-policy"),
+    # Added Dec 14 2026 (Daniel's fuller spec): live-tested HTTP 200 with fresh items; headline + link-out only.
+    ("UPI", "https://rss.upi.com/news/top_news.rss", "breaking", None),
+    ("NewsNation", "https://www.newsnationnow.com/feed/", "breaking", None),
+    ("Punchbowl News", "https://punchbowl.news/feed/", "breaking", None),
+    ("The Free Press", "https://www.thefp.com/feed", "top", None),
+    ("ProPublica", "https://feeds.propublica.org/propublica/main", "top", None),
+    ("Tampa Bay Times", "https://www.tampabay.com/arc/outboundfeeds/rss/?outputType=xml", "breaking", None),
+    ("Above the Law", "https://abovethelaw.com/feed/", "legal", "legal-policy"),
+    ("HousingWire", "https://www.housingwire.com/feed/", "business", "real-estate-housing"),
+    ("Eater", "https://www.eater.com/rss/index.xml", "ent", "food-restaurants"),
+    ("Electrek", "https://electrek.co/feed/", "tech", "autos-evs"),
+    ("SpaceNews", "https://spacenews.com/feed/", "science", "space-science"),
+    ("CPA Practice Advisor", "https://www.cpapracticeadvisor.com/feed/", "business", "personal-finance-economy"),
+    ("FDA Recalls", "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml", "health", "consumer-products-recalls"),
     ("U.S. Federal Register (presidential documents)", "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Btype%5D%5B%5D=PRESDOCU", "legal", "legal-policy"),
 ]
 

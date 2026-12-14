@@ -6,7 +6,7 @@ names, numbers, dates and links are kept; all summary lines, scores and post dra
 fails, the rest still build. If an industry comes up thin, it is topped up from a matching Hacker News search and then from
 the last published build, so no industry is ever empty.
 """
-import concurrent.futures as cf, datetime as dt, glob, hashlib, html, json, os, re, shutil, sys, time, unicodedata, urllib.parse
+import concurrent.futures as cf, csv, datetime as dt, glob, hashlib, html, json, os, re, shutil, sys, time, unicodedata, urllib.parse
 import industries as I
 import sources as S
 import enrich as E
@@ -287,10 +287,7 @@ def main():
         b = buckets[c["inds"][0]]
         if len(b) < 8 and c not in b:
             b.append(c)
-    for c in pool:  # then let strong secondary matches fill thinner industries
-        for k in c["sec"]:
-            if len(buckets[k]) < 6 and c not in buckets[k] and sum(src_of(x) == src_of(c) for x in buckets[k]) < 2:
-                buckets[k].append(c)
+    # Dec 14 2026: secondary matches no longer fill other industries (c['sec'] stays as tags only), so a story has exactly one primary category
     for k in []:  # Hacker News fill removed: developer-sourced content is dropped
         strong = lambda: sum(1 for x in buckets[k] if x["score"] >= 55)
         if strong() < 5:
@@ -339,6 +336,7 @@ def main():
         print("on this day failed:", repr(e)[:160])
         MEM["otd"] = {"date": "", "events": []}
     out_ind = []
+    SEEN_PRIMARY = set()
     for key, label, emoji, blurb, *_ in I.IND:
         items = sorted(buckets[key], key=lambda c: -c["score"])[:PER]
         state = "live"
@@ -348,6 +346,7 @@ def main():
             state = "topped up from last update"
         for c in items:
             c.setdefault("ind", c.get("inds", [key])[0])
+        items = [c for c in items if c["id"] not in SEEN_PRIMARY and not SEEN_PRIMARY.add(c["id"])]
         out_ind.append({"key": key, "label": label, "emoji": emoji, "blurb": blurb, "status": state, "items": [slim(c, key) for c in items]})
         print(f"{key:28s} {len(items):2d}  {state}")
     home = curate_home(pool)
@@ -571,9 +570,49 @@ def timeline_html(st, live):
     return '<h2>Timeline</h2><ol class="timeline">' + "".join(f"<li><b>{esc(d)}</b> {t}</li>" for d, t in ev) + "</ol>"
 
 
-def story_extra(st, ind, rel, live):
+PLATFORMS = [("x", "X"), ("linkedin", "LinkedIn"), ("facebook", "Facebook"), ("threads", "Threads"), ("tiktok", "TikTok")]
+ENT = {}   # entity slug -> {"topic": str, "stories": [..]}, filled in main()
+
+
+def ent_slug(st):
+    """Entity pages cover Google Trends searches and Wikipedia traffic spikes: short topics people ask about ("Why is X trending?")."""
+    if st.get("kind") not in ("search", "spike"):
+        return ""
+    t = re.sub(r"^the ", "", (st.get("topic") or "").strip(), flags=re.I)
+    if not t or len(t) > 60:
+        return ""
+    sl = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()).strip("-")[:60].strip("-")
+    return sl if len(sl) >= 3 else ""
+
+
+def explore_links(st, ind, ind_by=None):
+    es = ent_slug(st)
+    bits = []
+    if es and es in ENT:
+        bits.append(f'<a href="/trending/{es}/">Why is {esc(ENT[es]["topic"])} trending?</a>')
+    bits.append(f'<a href="/industry/{ind["key"]}/">{esc(ind["label"])} trends</a>')
+    pf = " · ".join(f'<a href="/ideas/{k}/{ind["key"]}/">{lab}</a>' for k, lab in PLATFORMS)
+    tags = [k for k in (st.get("sec") or []) if k != ind["key"] and ind_by and k in ind_by]
+    tg = (" Also relevant to: " + ", ".join(f'<a href="/industry/{k}/">{esc(ind_by[k]["label"])}</a>' for k in tags) + ".") if tags else ""
+    return f'<p class="muted explore"><b>Explore:</b> {" · ".join(bits)} · Post ideas for {esc(ind["label"])}: {pf}.{tg}</p>'
+
+
+def peak_html(st):
+    mv = st.get("mv") or {}
+    bits = []
+    if st.get("first_seen"):
+        bits.append(f'<span class="bdg">🆕 First seen {esc(st["first_seen"])}</span>')
+    if mv.get("peaktxt"):
+        bits.append(f'<span class="bdg">⛰ {esc(mv["peaktxt"])}</span>')
+    if mv.get("txt"):
+        bits.append(f'<span class="bdg mv">{esc(mv["txt"])}</span>')
+    return ('<p class="badges">' + " ".join(bits) + "</p>") if bits else ""
+
+
+def story_extra(st, ind, rel, live, ind_by=None):
     ang = "".join(f'<div class="angle"><b>{esc(n)}</b><pre class="draft">{esc(t)}</pre></div>' for n, t in post_angles(st, ind, rel))
-    return (why_para(st, ind) + '<h2>3 post angles</h2><p class="muted">Built from this story\'s real data. Edit before posting; the link points back to this page.</p>'
+    gt = '<p class="muted">Data source: <a href="https://www.google.com/trends" rel="noopener nofollow" target="_blank">Google Trends</a> (https://www.google.com/trends).</p>' if (st.get("source") or "").startswith("Google Trends") else ""
+    return (why_para(st, ind) + peak_html(st) + gt + explore_links(st, ind, ind_by) + '<h2>3 post angles</h2><p class="muted">Built from this story\'s real data. Edit before posting; the link points back to this page.</p>'
             f'<div class="angles">{ang}</div>' + timeline_html(st, live))
 
 
@@ -821,7 +860,7 @@ def share_row(text, label_prefix="Share on"):
 
 
 MEM = {}
-EXTRA = ("brk", "brk_age_h", "stat", "mv", "rk", "xs", "xsrc", "sb", "wt", "wq", "sp", "sps", "wd", "ratio")
+EXTRA = ("sec", "brk", "brk_age_h", "stat", "mv", "rk", "xs", "xsrc", "sb", "wt", "wq", "sp", "sps", "wd", "ratio")
 
 
 def stat_line(c):
@@ -1038,7 +1077,7 @@ def movers_page(data, allitems, fill, upd_txt):
 # ---------------------------------------------------------------- Phase 2: hubs, viral posts, On This Day, RSS feeds, alerts box
 HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/today/">📅 Viral Post Ideas Today</a>'
           '<a href="/trending-topics-today/">Trending Topics Today</a><a href="/what-to-post-on-linkedin-today/">What to Post on LinkedIn Today</a><a href="/trending-on-x-today/">Trending on X Today</a>'
-          '<a href="/content-ideas/">Content Ideas by Industry</a><a href="/methodology/">Methodology</a><a href="/embed/">Embed the Widget</a>' +
+          '<a href="/ideas/">Post Ideas by Platform</a><a href="/trending/">Why Is It Trending?</a><a href="/reports/">Weekly Reports</a><a href="/methodology/">Methodology</a><a href="/embed/">Embed the Widget</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
 TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a>'
 ALERTS_HTML = (
@@ -1068,14 +1107,15 @@ def hub_li(it):
             f'{" · " + esc(it["date"]) if it.get("date") else ""}</span></li>')
 
 
-def write_page(fill, path, title, desc, h1, intro, body, robots, footnote="", scripts=""):
+def write_page(fill, path, title, desc, h1, intro, body, robots, footnote="", scripts="", crumbs=None):
     p = (fill(open("site/_hub.html").read()).replace("{{TITLE}}", esc(title)).replace("{{DESC}}", esc(desc)).replace("{{PATH}}", path)
          .replace("{{H1}}", h1).replace("{{INTRO}}", intro).replace("{{BODY}}", body).replace("{{ROBOTS}}", robots)
          .replace("{{FOOTNOTE}}", footnote).replace("{{SCRIPTS}}", scripts))
     segs = path.strip("/").split("/")
     mids = {"archive": "Story archive", "today": "Viral Post Ideas Today", "content-ideas": "Content ideas", "embed": "Embeddable widget"}
     name = html.unescape(re.sub(r"<[^>]+>", "", h1)).strip()
-    crumbs = [("Home", "/")] + [(mids.get(sg, sg.replace("-", " ").title()), "/" + "/".join(segs[:i + 1]) + "/") for i, sg in enumerate(segs[:-1])] + [(name, "/" + path.strip("/") + "/")]
+    mids.update({"ideas": "Post ideas", "x": "X", "linkedin": "LinkedIn", "facebook": "Facebook", "threads": "Threads", "tiktok": "TikTok", "trending": "Trending", "reports": "Weekly reports"})
+    crumbs = crumbs or ([("Home", "/")] + [(mids.get(sg, sg.replace("-", " ").title()), "/" + "/".join(segs[:i + 1]) + "/") for i, sg in enumerate(segs[:-1])] + [(name, "/" + path.strip("/") + "/")])
     links = body_story_links(body)
     objs = [ld_breadcrumb(crumbs)] + ([ld_itemlist(name, links)] if len(links) >= 3 else [])
     p = p.replace("</body>", ld_script(*objs) + "\n</body>", 1)
@@ -1111,8 +1151,8 @@ def seo_pages(story_meta, data, allitems, day, fill, upd_txt, nsrc):
     ind_by = {i["key"]: i for i in data["industries"]}
     live = sorted((x for x in allitems.values() if x.get("slug")), key=lambda x: -x["score"])
 
-    def add(path, title, desc, h1, intro, body, robots="index, follow", foot=""):
-        write_page(fill, path, title, desc, h1, intro, body, robots, foot)
+    def add(path, title, desc, h1, intro, body, robots="index, follow", foot="", crumbs=None):
+        write_page(fill, path, title, desc, h1, intro, body, robots, foot, crumbs=crumbs)
         if robots.startswith("index"):
             out.append(f"{SITE_URL}/{path}/")
 
@@ -1128,23 +1168,24 @@ def seo_pages(story_meta, data, allitems, day, fill, upd_txt, nsrc):
         for st in sts:
             inds.setdefault(st.get("ind"), []).append(st)
         ik = [k for k in ind_by if len(inds.get(k, [])) >= 3]
-        nav = " · ".join(f'<a href="/today/{d}/{k}/">{ind_by[k]["emoji"]} {esc(ind_by[k]["label"])} ({len(inds[k])})</a>' for k in ik)
+        nav = " · ".join(f'<a href="/industry/{k}/{d}/">{ind_by[k]["emoji"]} {esc(ind_by[k]["label"])} ({len(inds[k])})</a>' for k in ik)
         pn = []
         if n + 1 < len(days):
-            pn.append(f'<a href="/today/{days[n + 1]}/">← {fmt_day(days[n + 1])}</a>')
+            pn.append(f'<a href="/{days[n + 1]}/">← {fmt_day(days[n + 1])}</a>')
         if n > 0:
-            pn.append(f'<a href="/today/{days[n - 1]}/">{fmt_day(days[n - 1])} →</a>')
+            pn.append(f'<a href="/{days[n - 1]}/">{fmt_day(days[n - 1])} →</a>')
         body = ('<section class="seo-sec"><h2>Top stories by Viral Score</h2><ol class="trend-list static">' + "".join(draft_li(x, "x") if i < 8 else seo_li(x) for i, x in enumerate(sts[:30])) + "</ol></section>"
                 + (f'<h2>By industry</h2><p class="arch-days">{nav}</p>' if nav else "") + f'<p>{" · ".join(pn)}{" · " if pn else ""}<a href="/today/">All days</a> · <a href="/archive/{d}/">Full archive for {d}</a></p>')
-        add(f"today/{d}", f"Viral Post Ideas Today ({fmt_day(d)}): Trending Stories", f"What went viral on {fmt_day(d)}: {len(sts)} trending stories across {len(inds)} industries, ranked by Viral Score with ready-to-post X drafts.",
+        add(f"{d}", f"Viral Post Ideas Today ({fmt_day(d)}): Trending Stories", f"What went viral on {fmt_day(d)}: {len(sts)} trending stories across {len(inds)} industries, ranked by Viral Score with ready-to-post X drafts.",
             f"Viral Post Ideas Today ({fmt_day(d)})", f"{len(sts)} stories tracked on {fmt_day(d)} across {len(inds)} industries. Each one links to its original source and a page with post angles.", body)
         for k in ik:
             lab = ind_by[k]
             body = ('<section class="seo-sec"><ol class="trend-list static">' + "".join(draft_li(x, "x") if i < 5 else seo_li(x) for i, x in enumerate(inds[k][:20])) + "</ol></section>"
-                    f'<p><a href="/today/{d}/">All industries on {fmt_day(d)}</a> · <a href="/industry/{k}/">{esc(lab["label"])} right now</a> · <a href="/content-ideas/{k}/">Content ideas for {esc(lab["label"])}</a></p>')
-            add(f"today/{d}/{k}", f"{lab['label']}: Trending Today ({fmt_day(d)}) | Viral Post Ideas", f"{len(inds[k])} {lab['label']} stories trending on {fmt_day(d)}, ranked by Viral Score, with ready-to-post X drafts for the top ones.",
-                f"{lab['emoji']} {lab['label']} trending on {fmt_day(d)}", f"{len(inds[k])} stories in {esc(lab['label'])} on {fmt_day(d)}, each linking to its original source.", body)
-    dl = "".join(f'<li><a class="t" href="/today/{d}/">Viral Post Ideas Today ({fmt_day(d)})</a><span class="m">{len(by_day[d])} stories</span></li>' for d in days)
+                    f'<p><a href="/{d}/">All industries on {fmt_day(d)}</a> · <a href="/industry/{k}/">{esc(lab["label"])} right now</a> · <a href="/ideas/x/{k}/">Post ideas for {esc(lab["label"])}</a></p>')
+            add(f"industry/{k}/{d}", f"{lab['label']}: Trending Today ({fmt_day(d)}) | Viral Post Ideas", f"{len(inds[k])} {lab['label']} stories trending on {fmt_day(d)}, ranked by Viral Score, with ready-to-post X drafts for the top ones.",
+                f"{lab['emoji']} {lab['label']} trending on {fmt_day(d)}", f"{len(inds[k])} stories in {esc(lab['label'])} on {fmt_day(d)}, each linking to its original source.", body,
+                crumbs=[("Home", "/"), (lab["label"], f"/industry/{k}/"), (fmt_day(d), f"/industry/{k}/{d}/")])
+    dl = "".join(f'<li><a class="t" href="/{d}/">Viral Post Ideas Today ({fmt_day(d)})</a><span class="m">{len(by_day[d])} stories</span></li>' for d in days)
     latest = (sorted(by_day[days[0]].values(), key=lambda x: -x["score"])[:10] if days else [])
     add("today", "Viral Post Ideas Today: Daily Trending Stories", "A dated page for every day of trending stories, plus one per industry: what went viral, ranked by Viral Score, with ready-to-post X drafts.",
         "Viral Post Ideas Today", "One page per day, and one per industry per day, kept in the archive. Open a day to see what went viral and copy a post idea.",
@@ -1160,18 +1201,123 @@ def seo_pages(story_meta, data, allitems, day, fill, upd_txt, nsrc):
     add("trending-on-x-today", "Trending on X Today: Viral Stories and Post Ideas", "What's trending on X today: the most viral stories right now, each with a ready-to-edit X post under 280 characters and a Post on X button.",
         "Trending on X Today", "Twenty stories getting attention right now, each with an X post draft built from its real headline and coverage. The viralpostideas.com link is included.",
         '<section class="seo-sec"><ol class="trend-list static">' + "".join(draft_li(x, "x") for x in live[:20]) + "</ol></section>")
-    idx = "".join(f'<li><a class="t" href="/content-ideas/{i["key"]}/">{i["emoji"]} Content ideas for {esc(i["label"])}</a><span class="m">{esc(i["blurb"])}</span></li>' for i in data["industries"])
-    add("content-ideas", "Content Ideas by Industry: What to Post About Today", "Content ideas for 22 industries, built from today's live trending stories, each with three post angles.",
-        "Content Ideas by Industry", "Pick an industry to see what is trending in it now, with three post angles for each top story.", f'<ol class="trend-list static">{idx}</ol>')
-    for i in data["industries"]:
-        items = sorted(i["items"], key=lambda x: -x["score"])[:6]
-        blocks = ""
-        for x in items:
-            rel = [o for o in i["items"] if o["id"] != x["id"]][:1]
-            ang = "".join(f'<div class="angle"><b>{esc(n)}</b><pre class="draft">{esc(t)}</pre></div>' for n, t in post_angles(x, i, rel))
-            blocks += f'<section class="seo-sec"><h2><a class="t" href="/story/{x["slug"]}/">{esc(x["title"])}</a></h2><p class="muted">{esc(pub_of(x))} · Viral Score {x["score"]}</p><div class="angles">{ang}</div></section>'
-        add(f"content-ideas/{i['key']}", f"Content Ideas for {i['label']}: Trending Post Angles", f"Content ideas for {i['label']}: today's top trending stories with three ready-to-edit post angles each.",
-            f"{i['emoji']} Content ideas for {i['label']}", f"{esc(i['blurb'])} Three post angles for each of today's top stories.", blocks)
+    # ---- /ideas/<platform>/<industry>/: ready-to-edit drafts for X, LinkedIn, Facebook, Threads and TikTok, built from each industry's live top stories
+    def pf_draft(st, ind, pf):
+        pub, link, cov, m = pub_of(st), f"{SITE_URL}/story/{st['slug']}/", cov_of(st), clean_metric(st)
+        facts = cov or m
+        if pf == "x":
+            return x_text(st)
+        if pf == "linkedin":
+            return li_text(st)
+        if pf == "facebook":
+            return "\n".join([st["title"], "", f"Source: {pub}" + (f" ({st['date']})" if st.get("date") else "")] + ([facts] if facts else []) + ["", link])
+        if pf == "threads":
+            return (st["title"] + (f"\n\n{facts}" if facts else f"\n\nSource: {pub}"))[:470].rstrip() + f"\n\n{link}"
+        return f"[HOOK, 0-3s] {st['title']}\n\n[BODY, 3-35s] Source: {pub}." + (f" {facts}." if facts else "") + f"\n\n[END] More at viralpostideas.com"
+    plat_name = dict(PLATFORMS)
+    for pf, pfl in PLATFORMS:
+        for i in data["industries"]:
+            items = sorted(i["items"], key=lambda x: -x["score"])[:8]
+            blocks = "".join(f'<section class="seo-sec"><h2><a class="t" href="/story/{x["slug"]}/">{esc(x["title"])}</a></h2><p class="muted">{esc(pub_of(x))} · Viral Score {x["score"]}</p><pre class="draft">{esc(pf_draft(x, i, pf))}</pre></section>' for x in items)
+            other = " · ".join(f'<a href="/ideas/{k}/{i["key"]}/">{lab}</a>' for k, lab in PLATFORMS if k != pf)
+            blocks += f'<p>Other platforms: {other} · <a href="/industry/{i["key"]}/">{esc(i["label"])} trends</a> · <a href="/ideas/{pf}/">{pfl} ideas for all industries</a></p>'
+            add(f"ideas/{pf}/{i['key']}", f"{pfl} Post Ideas for {i['label']}: Trending Today", f"{pfl} post ideas for {i['label']}: today's top trending stories with a ready-to-edit {pfl} draft each, linked to the original source.",
+                f"{i['emoji']} {pfl} post ideas for {i['label']}", f"{len(items)} stories trending in {esc(i['label'])} right now, each with a {pfl} draft built from its real headline, source and coverage. Refreshed every build.", blocks)
+        add(f"ideas/{pf}", f"{pfl} Post Ideas by Industry: What to Post Today", f"{pfl} post ideas for 22 industries, built from live trending stories and refreshed daily.",
+            f"{pfl} post ideas by industry", f"Pick an industry for {pfl} drafts based on what is trending in it right now.",
+            '<ol class="trend-list static">' + "".join(f'<li><a class="t" href="/ideas/{pf}/{i["key"]}/">{i["emoji"]} {pfl} post ideas for {esc(i["label"])}</a><span class="m">{esc(i["blurb"])}</span></li>' for i in data["industries"]) + "</ol>")
+    add("ideas", "Post Ideas by Platform and Industry: X, LinkedIn, TikTok", "Post ideas for X, LinkedIn, Facebook, Threads and TikTok across 22 industries, built from live trending stories and refreshed daily.",
+        "Post ideas by platform and industry", "Choose a platform, then an industry. Every draft is built from a real story and links to its original source.",
+        "".join(f'<h2><a href="/ideas/{pf}/">{pfl} post ideas</a></h2><p class="arch-days">' + " · ".join(f'<a href="/ideas/{pf}/{i["key"]}/">{esc(i["label"])}</a>' for i in data["industries"]) + "</p>" for pf, pfl in PLATFORMS))
+
+    # ---- /trending/<slug>/ entity pages: "Why is X trending?" for every Google Trends search and Wikipedia spike we have tracked (permanent, updated while active)
+    for es, e in ENT.items():
+        sts = sorted(e["stories"], key=lambda x: (x.get("first_seen") or x.get("seen") or "", x.get("seen") or ""))
+        last = max(sts, key=lambda x: (x.get("seen") or "", x["score"]))
+        peak = max(sts, key=lambda x: x["score"])
+        ind = ind_by.get(last.get("ind")) or data["industries"][0]
+        first_d = sts[0].get("first_seen") or sts[0].get("seen")
+        topic = e["topic"]
+        nw = last.get("news") or []
+        lead = why_text(last) if nw else (last.get("note") or last["title"])
+        tl = "".join(f'<li><b>{esc(x.get("first_seen") or x.get("seen"))}</b> <a href="/story/{x["slug"]}/">{esc(x["title"])}</a> <span class="muted">Viral Score {x["score"]}</span></li>' for x in sts[-12:])
+        mv = last.get("mv") or {}
+        sig = [f"Viral Score now {last['score']}/100 (peak {peak['score']}/100 on {esc(peak.get('seen') or '')})."]
+        if clean_metric(last):
+            sig.append(f"Signal: {esc(clean_metric(last))}.")
+        if mv.get("long") or mv.get("txt"):
+            sig.append("Rank history: " + esc(mv.get("long") or mv.get("txt")) + (f" · {esc(mv['peaktxt'])}" if mv.get("peaktxt") else "") + ".")
+        if last.get("sb") and len(last["sb"]) == 5:
+            sig.append("Score math: " + esc(breakdown(last)) + ".")
+        srcs = "".join(f'<li><a href="{esc(n["u"])}" rel="noopener nofollow" target="_blank">{esc(n["h"])}</a> <span class="muted">({esc(n["s"])})</span></li>' for n in nw if n.get("u") and n.get("h"))
+        if last.get("url"):
+            srcs += f'<li><a href="{esc(last["url"])}" rel="noopener nofollow" target="_blank">Original: {esc(last["title"])}</a> <span class="muted">({esc(pub_of(last))})</span></li>'
+        gt = '<p class="muted">Data source: <a href="https://www.google.com/trends" rel="noopener nofollow" target="_blank">Google Trends</a> (https://www.google.com/trends).</p>' if any((x.get("source") or "").startswith("Google Trends") for x in sts) else ""
+        ang = "".join(f'<div class="angle"><b>{esc(n)}</b><pre class="draft">{esc(t)}</pre></div>' for n, t in post_angles(last, ind))
+        body = (f'<h2>Why is {esc(topic)} trending?</h2><p>{esc(lead)} First seen on Viral Post Ideas {esc(first_d)}; last seen {esc(last.get("seen") or "")}. Category: <a href="/industry/{ind["key"]}/">{esc(ind["label"])}</a>.</p>'
+                f'<h2>Timeline</h2><ol class="timeline">{tl}</ol><h2>Signals</h2><ul>' + "".join(f"<li>{x}</li>" for x in sig) + f"</ul><h2>Sources</h2><ul>{srcs}</ul>{gt}"
+                f'<h2>Post ideas</h2><div class="angles">{ang}</div>'
+                f'<p class="muted">Post ideas for {esc(ind["label"])}: ' + " · ".join(f'<a href="/ideas/{k}/{ind["key"]}/">{lab}</a>' for k, lab in PLATFORMS) + "</p>")
+        add(f"trending/{es}", f"Why Is {topic} Trending?", trim_desc(f"Why {topic} is trending: {lead} First seen {first_d}, Viral Score peak {peak['score']}/100. Sources and post ideas."),
+            f"Why is {topic} trending?", f"{len(sts)} tracked appearance{'s' if len(sts) != 1 else ''} since {esc(first_d)}.", body,
+            crumbs=[("Home", "/"), (ind["label"], f"/industry/{ind['key']}/"), (f"Why is {topic} trending?", f"/trending/{es}/")])
+    add("trending", "Why Is It Trending? Topics Tracked on Viral Post Ideas", "Every search and Wikipedia traffic spike we have tracked, with a timeline, signals, sources and post ideas for each. Updated while active, kept permanently.",
+        "Why is it trending?", f"{len(ENT)} topics tracked, newest first. Each page keeps its timeline.",
+        '<ol class="trend-list static">' + "".join(f'<li><a class="t" href="/trending/{es}/">Why is {esc(e["topic"])} trending?</a><span class="m">{max((x.get("seen") or "") for x in e["stories"])}</span></li>'
+                                                   for es, e in sorted(ENT.items(), key=lambda kv: max((x.get("seen") or "") for x in kv[1]["stories"]), reverse=True)[:200]) + "</ol>")
+
+    # ---- weekly reports /reports/YYYY-Www/ with an SVG chart and a CSV
+    weeks = {}
+    for st in story_meta:
+        d0 = st.get("first_seen") or st.get("seen")
+        try:
+            iso = dt.datetime.strptime(d0, "%Y-%m-%d").isocalendar()
+        except Exception:
+            continue
+        weeks.setdefault(f"{iso[0]}-W{iso[1]:02d}", []).append(st)
+    wk_done = []
+    for wk, sts in sorted(weeks.items(), reverse=True):
+        if len(sts) < 20:
+            continue
+        top = sorted(sts, key=lambda x: -x["score"])[:15]
+        cnt = {}
+        for st in sts:
+            cnt[st.get("ind")] = cnt.get(st.get("ind"), 0) + 1
+        rows = sorted(((ind_by[k]["label"], n) for k, n in cnt.items() if k in ind_by), key=lambda x: -x[1])[:12]
+        mx = max(n for _, n in rows) if rows else 1
+        svg = (f'<svg viewBox="0 0 640 {len(rows) * 24 + 8}" role="img" aria-label="Stories tracked per industry, {wk}" width="100%">' +
+               "".join(f'<text x="0" y="{18 + i * 24}" font-size="12" fill="#94a3b8">{esc(l)}</text><rect x="190" y="{6 + i * 24}" width="{int(430 * n / mx)}" height="16" rx="3" fill="#22d3ee"/>'
+                       f'<text x="{196 + int(430 * n / mx)}" y="{18 + i * 24}" font-size="12" fill="#e2e8f0">{n}</text>' for i, (l, n) in enumerate(rows)) + "</svg>")
+        days_in = sorted({x.get("first_seen") or x.get("seen") for x in sts})
+        os.makedirs(f"dist/reports/{wk}", exist_ok=True)
+        with open(f"dist/reports/{wk}/top-stories.csv", "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["rank", "first_seen", "title", "source", "industry", "viral_score", "page", "original_url"])
+            for i, x in enumerate(sorted(sts, key=lambda x: -x["score"])[:200], 1):
+                w.writerow([i, x.get("first_seen") or x.get("seen"), x["title"], pub_of(x), (ind_by.get(x.get("ind")) or {}).get("label", ""), x["score"], f"{SITE_URL}/story/{x['slug']}/", x.get("url", "")])
+        body = (f'<h2>Stories tracked by industry</h2>{svg}<h2>Top 15 stories of the week</h2><ol class="trend-list static">' + "".join(seo_li(x) for x in top) + "</ol>"
+                f'<p><a href="/reports/{wk}/top-stories.csv">Download the top 200 stories as CSV</a> · Days covered: {esc(", ".join(days_in))}.</p>')
+        add(f"reports/{wk}", f"Weekly Viral Report {wk}: Top Trending Stories", f"The week's most viral stories ({wk}): {len(sts)} stories tracked across {len(cnt)} industries, with a chart and a downloadable CSV.",
+            f"Weekly viral report {wk}", f"{len(sts)} stories first seen in ISO week {wk}.", body)
+        wk_done.append(wk)
+    add("reports", "Weekly Viral Reports: Trending Stories by Week", "Weekly reports on what went viral: top stories, a chart by industry and a CSV download for every week.", "Weekly viral reports",
+        "One report per week with a chart and a CSV.", '<ol class="trend-list static">' + "".join(f'<li><a class="t" href="/reports/{w}/">Weekly viral report {w}</a></li>' for w in wk_done) + "</ol>")
+
+    # ---- Google News sitemap (stories dated in the last 48 hours); the regular sitemap stays as is
+    d0 = dt.datetime.strptime(day, "%Y-%m-%d").date()
+    news = []
+    for st in story_meta:
+        pd = st.get("date") if re.match(r"\d{4}-\d{2}-\d{2}$", st.get("date") or "") else (st.get("first_seen") or st.get("seen"))
+        try:
+            age = (d0 - dt.datetime.strptime(pd, "%Y-%m-%d").date()).days
+        except Exception:
+            continue
+        if 0 <= age <= 2:
+            news.append((pd, st))
+    news.sort(key=lambda x: (x[0], x[1].get("score") or 0), reverse=True)
+    open("dist/news-sitemap.xml", "w").write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">' +
+        "".join(f'<url><loc>{SITE_URL}/story/{st["slug"]}/</loc><news:news><news:publication><news:name>Viral Post Ideas</news:name><news:language>en</news:language></news:publication>'
+                f'<news:publication_date>{pd}</news:publication_date><news:title>{html.escape(st["title"], quote=False)}</news:title></news:news></url>' for pd, st in news[:1000]) + "</urlset>\n")
 
     # ---- methodology
     wl = "".join(f"<li><b>{lab}</b>: {p}% of the score</li>" for lab, p in zip(WLAB, WPCT))
@@ -1180,7 +1326,7 @@ def seo_pages(story_meta, data, allitems, day, fill, upd_txt, nsrc):
             '<p>Velocity looks at engagement and how fast a story is climbing our 2-hour rank snapshots. Cross-source counts how many independent publishers or platforms carry the same story. Attention growth uses search and traffic spikes such as Google Trends and Wikipedia pageviews. Freshness rewards recent stories. Outlier flags unusually large jumps compared with a source\'s normal range.</p>'
             f'<h2>Where the stories come from</h2><p>Viral Post Ideas rebuilds every 2 hours from free public data: official public RSS feeds from major publishers, Google Trends, Wikipedia pageviews, Bluesky, Mastodon, government feeds and app charts ({nsrc} sources answered in the latest build). The Breaking News page also refreshes live every 5 minutes.</p>'
             '<h2>What we keep and what we write</h2><p>We keep only the factual headline, the publisher name, the publication time and a link to the publisher\'s own article. Post drafts and angles are written by our own templates from those facts; nothing is copied from the articles. Always read the source before posting and add your own view.</p>'
-            '<h2>Archive policy</h2><p>Every story page stays live and in the sitemap, so you can still find what trended last week. Each page shows when we first and last saw the story.</p>'
+            '<h2>Categories</h2><p>Each story has exactly one primary category, chosen by keyword rules on the headline plus the source’s natural home (for example, a sports outlet’s story goes to Sports). Other matching industries are shown only as tags. Stories never appear twice across industries.</p><h2>Google Trends</h2><p>Search-spike stories use Google’s public Trends RSS feed. Data source: <a href="https://www.google.com/trends" rel="noopener nofollow" target="_blank">Google Trends</a> (https://www.google.com/trends). Google allows use of Trends information subject to its Terms of Service with attribution.</p><h2>Archive policy</h2><p>Every story page stays live and in the sitemap, so you can still find what trended last week. Each page shows when we first and last saw the story.</p>'
             '<h2>Limits</h2><p>Scores describe attention we can measure from public data. They do not judge whether a story is true, important or right for your audience.</p>'
             '<p><a href="/sources/">See each source and how it did on the latest run →</a></p>')
     add("methodology", "Methodology: How the Viral Score Works | Viral Post Ideas", "How Viral Post Ideas scores stories from 0 to 100: the five weighted signals, the public sources we use, what we store and how often it refreshes.",
@@ -1395,6 +1541,15 @@ def render(data, archive=None):
             slug_seen.add(st["slug"])
             keep.append(st)
     ind_by_key = {i["key"]: i for i in data["industries"]}
+    ENT.clear()
+    for _st in keep:
+        _es = ent_slug(_st)
+        if _es:
+            ENT.setdefault(_es, {"topics": {}, "stories": []})
+            ENT[_es]["stories"].append(_st)
+            ENT[_es]["topics"][_st["topic"]] = ENT[_es]["topics"].get(_st["topic"], 0) + 1
+    for _es, _e in ENT.items():
+        _e["topic"] = re.sub(r"^the ", "", max(_e["topics"], key=_e["topics"].get).strip(), flags=re.I)
     story_urls, thin = [], []
     story_meta = []
     rel_buckets = {}
@@ -1434,7 +1589,7 @@ def render(data, archive=None):
                 f'</ol></section><p><a href="/industry/{ind["key"]}/">All {esc(ind["label"])} trends →</a></p>') if rel else ""
         top_now = [x for x in (data.get("home") or []) if x.get("slug") and x["id"] != st["id"]][:6]
         more += ((f'<h2>Trending on Viral Post Ideas today</h2><section class="seo-sec"><ol>' + "".join(item_li(x, x.get("ind", "")) for x in top_now) + "</ol></section>") if top_now else "")
-        more = story_extra(st, ind, relx, st["id"] in live_ids) + related + more
+        more = story_extra(st, ind, relx, st["id"] in live_ids, ind_by_key) + related + more
         more += (f'<p><a href="/">Today\'s trending stories →</a> · <a href="/archive/">Story archive</a> · '
                  f'<a href="/archive/{esc(st.get("seen", day))}/">Stories from {esc(st.get("seen", day))}</a></p>')
         slice_ = {"site": data["site"], "updated": data["updated"], "sources": data["sources"],
@@ -1518,12 +1673,14 @@ def render(data, archive=None):
         blk = ('<h2>Recent ' + esc(i["label"]) + ' stories from the archive</h2><ol class="trend-list static">' + "".join(
             f'<li><a class="t" href="/story/{x["slug"]}/">{esc(x["title"])}</a><span class="m">{esc((x.get("source") or "").split(" · ")[0])} · {esc(x.get("seen", ""))}</span></li>' for x in more_arch) +
             '</ol><p><a href="/archive/">Browse the full story archive →</a></p>') if more_arch else ""
+        _dl = " · ".join(f'<a href="/industry/{i["key"]}/{d}/">{fmt_day(d)}</a>' for d in sorted({x.get("first_seen") or x.get("seen") for x in by_ind.get(i["key"], [])} - {None, ""}, reverse=True)[:7])
+        blk += f'<h2>{esc(i["label"])} by day</h2><p class="arch-days">{_dl}</p><p class="muted">Post ideas: ' + " · ".join(f'<a href="/ideas/{k}/{i["key"]}/">{lab}</a>' for k, lab in PLATFORMS) + "</p>"
         pg_i = open(fp).read().replace("<!--ARCHIVE-->", blk)
         open(fp, "w").write(pg_i)
     open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
     open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs
     fit_meta_pass()
-    open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
+    open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\nSitemap: {SITE_URL}/news-sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
 
