@@ -1685,6 +1685,10 @@ def render(data, archive=None):
             ranked_i = [k for k, _ in I.classify(st.get("topic") or st["title"], st.get("ctx", ""), st.get("hint"), st.get("weak", "")) if k != "consumer-products-recalls"]
             if not ranked_i and (st.get("source") or "").startswith(("Page Six", "TMZ", "E! News", "People", "Variety", "Deadline", "New York Post", "Entertainment")):
                 ranked_i = ["entertainment-pop-culture"]   # celebrity memory stories with no other keyword
+            if not ranked_i and re.search(r"\b(house|senate|congress\w*|court|judge|hearing|testimony|intel)\b", st["title"], re.I):
+                ranked_i = ["legal-policy"]
+            if not ranked_i:
+                ranked_i = ["media-creator-economy"]   # no keyword at all: not a product recall
             if ranked_i:
                 st["ind"] = ranked_i[0]
                 _fixed += 1
