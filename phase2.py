@@ -1,4 +1,4 @@
-"""Phase 2 layers for TrendPulse Studio (all free, keyless, commercial-safe):
+"""Phase 2 layers for Viral Post Ideas (all free, keyless, commercial-safe):
 
 * on_this_day(): Wikimedia Feed API "On this day" selected events (Wikipedia text, CC BY-SA 4.0, attributed + linked).
 * HUBS: curated discovery hub pages built from the live feed; a hub is indexable only with >= 3 live stories.

@@ -1,4 +1,4 @@
-# Rebuilds TrendPulse Studio (22 industries, 20+ free keyless viral sources); Breaking News is live via /api/breaking-news in worker/_worker.js (5-minute edge cache) and publishes the built site as the release
+# Rebuilds Viral Post Ideas (22 industries, 20+ free keyless viral sources); Breaking News is live via /api/breaking-news in worker/_worker.js (5-minute edge cache) and publishes the built site as the release
 # asset "current/site.zip". The deploy to Cloudflare Pages runs from markbabyname123/civic-sites
 # (trendpulse-deploy.yml), which holds the Cloudflare token, so this repo needs no secrets.
 # If too many sources are down, the build fails and the live site keeps its last published data.
@@ -15,7 +15,7 @@ permissions:
   actions: write
 concurrency: { group: refresh, cancel-in-progress: false }
 env:
-  SITE_NAME: "TrendPulse Studio"
+  SITE_NAME: "Viral Post Ideas"
   SITE_URL: "https://viralpostideas.com"
   GH_TOKEN: ${{ github.token }}
 jobs:

@@ -1,4 +1,4 @@
-// TrendPulse Studio post generator. Every line here was written for this site; nothing is copied from the source stories.
+// Viral Post Ideas post generator. Every line here was written for this site; nothing is copied from the source stories.
 // Each story becomes X posts (hot take, data-shock thread, debate poll, insider angle, alert), a LinkedIn post and a newsletter blurb.
 // Drafts are factual: headline, publisher, coverage / trend stats, and the viralpostideas.com link. No canned opinions or engagement bait.
 

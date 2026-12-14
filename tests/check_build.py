@@ -164,7 +164,7 @@ for it in _all:
     m = re.search(r'<meta property="og:title" content="([^"]*)"', h)
     tt = re.search(r"<title>([^<]*)</title>", h)
     tw = re.search(r'<meta name="twitter:title" content="([^"]*)"', h)
-    if not m or _html.unescape(m.group(1)) != it["title"] or "TrendPulse Studio" in m.group(1) or _html.unescape(tt.group(1)) != it["title"] or _html.unescape(tw.group(1)) != it["title"]:
+    if not m or _html.unescape(m.group(1)) != it["title"] or "Viral Post Ideas" in m.group(1) or _html.unescape(tt.group(1)) != it["title"] or _html.unescape(tw.group(1)) != it["title"]:
         _badt.append(it["slug"])
     mi = re.search(r'<meta property="og:image" content="https://viralpostideas\.com(/[^"]+)"', h)
     f = "dist" + mi.group(1) if mi else ""

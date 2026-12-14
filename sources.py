@@ -1,4 +1,4 @@
-"""Free, keyless public sources for TrendPulse Studio. Each function returns candidate stories.
+"""Free, keyless public sources for Viral Post Ideas. Each function returns candidate stories.
 
 A candidate is a dict: title, url, source, source_url, date (YYYY-MM-DD), metric (short signal line), note
 (fact line we write ourselves), score (0-100 viral potential), kind, ctx (extra text used only to classify, never shown),

@@ -1,4 +1,4 @@
-"""Context layers for TrendPulse Studio story pages, all free and keyless:
+"""Context layers for Viral Post Ideas story pages, all free and keyless:
 
 * cross_source(): the same topic showing up in 2+ independent sources at once ("Confirmed across N sources") + a score boost.
 * RankHistory: a rolling 30-day file of 4-hourly global rank snapshots (data/rank_history.json). Carried forward between
@@ -120,7 +120,7 @@ class RankHistory:
         return r
 
     def dump(self):
-        return {"about": "TrendPulse Studio 4-hourly global rank snapshots (1 = highest Viral Score), rolling 30 days.", "snaps": self.snaps}
+        return {"about": "Viral Post Ideas 4-hourly global rank snapshots (1 = highest Viral Score), rolling 30 days.", "snaps": self.snaps}
 
     def at(self, when, hours_back, tol=3.5):
         """Snapshot closest to `hours_back` hours before `when` (within tol hours), else None."""

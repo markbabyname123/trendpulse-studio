@@ -1,4 +1,4 @@
-"""The 22 TrendPulse Studio industries, their keyword classifiers, and fill searches."""
+"""The 22 Viral Post Ideas industries, their keyword classifiers, and fill searches."""
 import re
 
 # key, label, emoji, blurb, keyword regex (matched on lowercased text), Hacker News fill queries

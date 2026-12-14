@@ -1,4 +1,4 @@
-# TrendPulse Studio
+# Viral Post Ideas
 
 Live: https://viralpostideas.com
 

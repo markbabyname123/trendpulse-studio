@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds TrendPulse Studio: the most viral stories of the moment across 22 industries, from free, keyless public sources.
+"""Builds Viral Post Ideas: the most viral stories of the moment across 22 industries, from free, keyless public sources.
 
 Sources live in sources.py, industries in industries.py. Every source is free to call without an API key. Only titles,
 names, numbers, dates and links are kept; all summary lines, scores and post drafts are written by this site. If a source
@@ -12,7 +12,7 @@ import sources as S
 import enrich as E
 import phase2 as P
 
-SITE_NAME = os.environ.get("SITE_NAME", "TrendPulse Studio")
+SITE_NAME = os.environ.get("SITE_NAME", "Viral Post Ideas")
 SITE_URL = os.environ.get("SITE_URL", "https://viralpostideas.com").rstrip("/")
 PER = 12          # stories per industry
 TOP = 40          # stories in "Most Viral Right Now"
@@ -907,8 +907,8 @@ def phase2_pages(data, allitems, fill, upd):
             n = len(evs)
             intro_t = (f"{n} notable events that happened on {esc(otd.get('date', 'this day'))} in history, each with three ready-to-post hooks. "
                        "History posts are evergreen engagement: anniversaries give your audience a reason to reply with what they remember.")
-            foot = '<p class="muted">Event summaries are from Wikipedia\'s "Selected anniversaries" via the Wikimedia Feed API, licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener" target="_blank">CC BY-SA 4.0</a>; each links to its Wikipedia article. Hooks are written by TrendPulse Studio.</p>'
-            title = f"On This Day ({otd.get('date', '')}): Historical Events + Ready-to-Post Hooks | TrendPulse Studio"
+            foot = '<p class="muted">Event summaries are from Wikipedia\'s "Selected anniversaries" via the Wikimedia Feed API, licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener" target="_blank">CC BY-SA 4.0</a>; each links to its Wikipedia article. Hooks are written by Viral Post Ideas.</p>'
+            title = f"On This Day ({otd.get('date', '')}): Historical Events + Ready-to-Post Hooks | Viral Post Ideas"
             desc = f"What happened on {otd.get('date', 'this day')} in history: {n} notable events with copy-ready social media hooks. Refreshed daily."
         else:
             hits = P.hub_items(key, items)
@@ -935,7 +935,7 @@ def phase2_pages(data, allitems, fill, upd):
             if inds:
                 body += '<h2>Related industries</h2><div class="ind-nav">' + "".join(f'<a href="/industry/{k}/">{esc(ind_lab[k])}</a>' for k in inds) + "</div>"
             foot = ""
-            title = f"{label.split(' ', 1)[1]}: {sub} | TrendPulse Studio"
+            title = f"{label.split(' ', 1)[1]}: {sub} | Viral Post Ideas"
             desc = f"{intro} Refreshed every 2 hours with Viral Scores, rank movement and ready-to-post drafts."[:300]
         idx = n >= P.HUB_MIN
         counts[key] = n
@@ -950,7 +950,7 @@ def phase2_pages(data, allitems, fill, upd):
     intro_b = ("Fresh hard-news headlines from national news services (BBC, ABC, CBS, NBC, CNN, TMZ, Fox, NPR, The Guardian, The New York Times, The Washington Post, Sky News, New York Post, Washington Examiner, The Washington Times, National Review, The Daily Wire, The Hill, Politico, CNBC, Axios, PBS NewsHour and The Wall Street Journal), "
                "newest first. A story wears the 🚨 Breaking badge while its latest report is under 8 hours old." +
                (f" Right now: <b>{bn}</b> live stories from {esc(', '.join(bsrc[:6]))}." if bn else " Nothing qualifies this refresh; check back after the next update."))
-    write_page(fill, "breaking-news", "Breaking News Today: Latest Headlines from Major News Services | TrendPulse Studio",
+    write_page(fill, "breaking-news", "Breaking News Today: Latest Headlines from Major News Services | Viral Post Ideas",
                "Breaking news from BBC, ABC, CBS, NBC, CNN, TMZ, Fox, NPR, The Guardian and more, with ready-to-post drafts. LIVE: updates every 5 minutes.", "🚨 Breaking News", intro_b, body,
                "index, follow" if bn >= P.HUB_MIN else "noindex, follow", "", f'<script src="/breaking-live.js?v={upd.strftime("%Y%m%d%H%M")}"></script>')
     counts["breaking-news"] = bn
@@ -958,10 +958,10 @@ def phase2_pages(data, allitems, fill, upd):
         out.append(f"{SITE_URL}/breaking-news/")
     # ---- RSS: all stories, daily digest, per topic x minimum score
     live = sorted(items, key=lambda x: -x["score"])
-    open("dist/feed.xml", "w").write(P.rss("TrendPulse Studio: most viral stories right now", f"{SITE_URL}/feed.xml",
+    open("dist/feed.xml", "w").write(P.rss("Viral Post Ideas: most viral stories right now", f"{SITE_URL}/feed.xml",
                                            "The most viral stories across 22 industries, refreshed every 2 hours.", live[:30], SITE_URL, why_text, upd))
     os.makedirs("dist/feeds", exist_ok=True)
-    daily = P.rss("TrendPulse Studio: daily viral digest", f"{SITE_URL}/feeds/daily.xml", "Today's 10 most viral stories, one batch per day.", live[:10], SITE_URL, why_text, upd)
+    daily = P.rss("Viral Post Ideas: daily viral digest", f"{SITE_URL}/feeds/daily.xml", "Today's 10 most viral stories, one batch per day.", live[:10], SITE_URL, why_text, upd)
     day = upd.strftime("%Y-%m-%d")
     daily = re.sub(r'<guid isPermaLink="true">([^<]+)</guid>', lambda m: f'<guid isPermaLink="false">{m.group(1)}#{day}</guid>', daily)
     open("dist/feeds/daily.xml", "w").write(daily)
@@ -969,8 +969,8 @@ def phase2_pages(data, allitems, fill, upd):
     for k, lab, _ in P.TOPICS:
         for mn in (70, 80):
             sel = [it for it in live if P.topic_of(it, k) and it["score"] >= mn][:25]
-            open(f"dist/feeds/{k}-{mn}.xml", "w").write(P.rss(f"TrendPulse Studio alerts: {lab}, Viral Score {mn}+", f"{SITE_URL}/feeds/{k}-{mn}.xml",
-                                                              f"New {lab} stories scoring {mn}+ on TrendPulse Studio's Viral Score.", sel, SITE_URL, why_text, upd))
+            open(f"dist/feeds/{k}-{mn}.xml", "w").write(P.rss(f"Viral Post Ideas alerts: {lab}, Viral Score {mn}+", f"{SITE_URL}/feeds/{k}-{mn}.xml",
+                                                              f"New {lab} stories scoring {mn}+ on Viral Post Ideas' Viral Score.", sel, SITE_URL, why_text, upd))
             counts[f"feed:{k}-{mn}"] = len(sel)
             nfeeds += 1
     MEM["phase2_counts"] = counts
@@ -1022,9 +1022,9 @@ def render(data, archive=None):
                  f'Pick a story and get Twitter/X, Facebook, and LinkedIn posts, hot takes, threads, polls, and newsletter blurbs written for you.</p>\n'
                  f'  <div class="stats"><span><b id="statStories">0</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Refreshed {esc(upd_txt)}</span></div>\n'
                  f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n</section>')
-    home = {"{{TITLE}}": "TrendPulse Studio: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts",
+    home = {"{{TITLE}}": "Viral Post Ideas: What's Going Viral Right Now in 22 Industries + Ready-to-Post Drafts",
             "{{DESC}}": "Live mainstream news and breakout trends from major publishers, Google Trends, Wikipedia, Bluesky, Mastodon and more, scored for viral potential across 22 industries. Turn any story into X, LinkedIn and newsletter posts in one click. Free, no sign-up.",
-            "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "TrendPulse Studio: what's going viral right now",
+            "{{CANON}}": SITE_URL + "/", "{{OGTITLE}}": "Viral Post Ideas: what's going viral right now",
             "{{OGDESC}}": "Breakout stories in 22 industries, scored for viral potential, with scroll-stopping post drafts ready to go.", "{{OGTYPE}}": "website",
             "{{STORY_JSON}}": "", "{{ROBOTS}}": "index, follow", "{{EXTRA_META}}": og_image_tags("/og-default.png", "Viral Post Ideas: what's going viral right now")}
     og_card("dist/og-default.png", None)
@@ -1079,7 +1079,7 @@ def render(data, archive=None):
         title = st["title"]   # the story headline itself (share previews and browser tabs show the headline)
         desc = f"{why_text(st)} {st['metric']} from {st['source']}. Viral Potential Score {st['score']}/100 in {ind['label']}. Get ready-to-post X, LinkedIn and newsletter drafts." if st.get("note") else st["title"]
         old = "" if st["id"] in live_ids else f'<p class="muted arch-badge">🗄️ Archived from <a href="/archive/{esc(st.get("seen", ""))}/">{esc(st.get("seen", ""))}</a> · <a href="/">See today\'s trending stories</a> · <a href="/archive/">Story archive</a></p>'
-        hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">TrendPulse Studio</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
+        hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">Viral Post Ideas</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
                 f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}{story_facts(st, ind)}<p>Pick a draft style below and post about it.</p>{old}\n'
                 f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">0</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
                 f'{"<span>" + esc(st["date"]) + "</span>" if st.get("date") else ""}</div>\n'
