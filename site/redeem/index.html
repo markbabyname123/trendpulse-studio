@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Redeem Lifetime Code | Viral Post Ideas</title>
+<meta name="robots" content="noindex,nofollow"><link rel="canonical" href="https://viralpostideas.com/redeem/"><style>body{font:16px/1.6 system-ui,-apple-system,sans-serif;max-width:980px;margin:0 auto;padding:24px;color:#0f172a;background:#f8fafc}
+a{color:#0f766e}h1{font:700 30px/1.2 Georgia,serif;margin:12px 0 8px}
+.nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-bottom:14px;border-bottom:1px solid #e2e8f0;margin-bottom:20px}
+.nav a{text-decoration:none;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:22px 0}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.card.feat{border:2px solid #0f766e;box-shadow:0 8px 24px rgba(15,118,110,.12)}
+.badge{display:inline-block;align-self:flex-start;background:#0f766e;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;text-transform:uppercase}
+.price{font-size:32px;font-weight:800;line-height:1.1}.price span{font-size:15px;font-weight:500;color:#64748b}
+ul{margin:0;padding-left:18px;flex:1;display:flex;flex-direction:column;gap:6px}
+.btn{display:inline-block;text-align:center;background:#0f766e;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px;border:0;cursor:pointer;font-size:15px}
+.btn.ghost{background:#fff;color:#0f766e;border:1px solid #0f766e}
+.btn.small{padding:6px 11px;font-size:13px}
+.box{max-width:540px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:24px;margin:18px 0}
+.panel{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:20px;margin:18px 0}
+label{display:block;font-weight:600;margin-top:10px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin-top:4px;font-family:inherit}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button[aria-pressed="true"]{background:#0f766e;color:#fff}
+.err{color:#b91c1c;font-weight:600}.ok{background:#ecfdf5;border:1px solid #10b981;border-radius:10px;padding:18px;margin-top:14px}
+.mu{color:#64748b;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;font-size:14px}th{background:#f1f5f9}</style></head><body><nav class="nav"><a href="/">Viral Post Ideas</a><a href="/breaking-news/">Breaking News</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro Workspace</a><a href="/redeem/">Redeem Code</a></nav>
+<h1>Viral Post Ideas — Redeem Pro Lifetime Code</h1>
+<p class="mu">Enter your AppSumo redemption code below to unlock <strong>Pro Lifetime</strong> immediately. No credit card or phone number required.</p>
+<div class="box">
+  <div class="tabs"><button type="button" class="btn small ghost" id="t-su" aria-pressed="true">Create account &amp; redeem</button><button type="button" class="btn small ghost" id="t-li" aria-pressed="false">Sign in &amp; redeem</button></div>
+  <form id="rf" novalidate>
+    <div id="nw"><label>Full name<input id="rn" autocomplete="name" maxlength="80" placeholder="Your name"></label></div>
+    <label>Email address<input id="re" type="email" autocomplete="email" maxlength="200" placeholder="you@brand.com" required></label>
+    <label>Password<input id="rp" type="password" autocomplete="new-password" minlength="8" maxlength="200" placeholder="At least 8 characters" required></label>
+    <label>Redemption code<input id="rc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="e.g. VPIDMDLEL7W4RGX" required></label>
+    <p id="rerr" class="err" role="alert"></p>
+    <button type="submit" class="btn" id="rgo" style="width:100%;margin-top:10px">Create account &amp; unlock Lifetime Pro</button>
+  </form>
+  <div id="rok" class="ok" hidden>
+    <h2 style="margin-top:0">ViralPostIdeas Pro Lifetime unlocked</h2>
+    <p>Your account now has lifetime access to Saved Brands, Custom Post Templates, Trend Alerts, and the Content Calendar.</p>
+    <p><a class="btn" href="/pro/">Open Pro Workspace</a></p>
+  </div>
+</div>
+<script>
+(function(){
+  var API='https://viralpostideas-api.daniel-c52.workers.dev', mode='signup', $=function(i){return document.getElementById(i);};
+  function setM(m){mode=m;var l=m==='login';$('t-su').setAttribute('aria-pressed',String(!l));$('t-li').setAttribute('aria-pressed',String(l));$('nw').hidden=l;$('rgo').textContent=l?'Sign in & unlock Lifetime Pro':'Create account & unlock Lifetime Pro';}
+  $('t-su').onclick=function(){setM('signup');}; $('t-li').onclick=function(){setM('login');};
+  var q=new URLSearchParams(location.search).get('code'); if(q) $('rc').value=q.trim().toUpperCase();
+  $('rf').onsubmit=async function(e){
+    e.preventDefault(); $('rerr').textContent='';
+    var body={mode:mode,name:$('rn').value.trim(),email:$('re').value.trim(),password:$('rp').value,code:$('rc').value.trim()};
+    if(!body.code){$('rerr').textContent='Enter your redemption code.';return;}
+    $('rgo').disabled=true;
+    try{
+      var tok=localStorage.getItem('vpi_token')||'';
+      var hdr={'Content-Type':'application/json'}; if(tok) hdr.Authorization='Bearer '+tok;
+      var r=await fetch(API+'/api/redeem',{method:'POST',headers:hdr,body:JSON.stringify(body)});
+      var d=await r.json().catch(function(){return {};});
+      if(!r.ok||!d.ok){$('rerr').textContent=d.error||'Could not redeem code.';$('rgo').disabled=false;return;}
+      if(d.token) localStorage.setItem('vpi_token',d.token);
+      $('rf').hidden=true; $('rok').hidden=false;
+    }catch(x){$('rerr').textContent='Network error.';$('rgo').disabled=false;}
+  };
+})();
+</script></body></html>

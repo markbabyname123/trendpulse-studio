@@ -1210,7 +1210,7 @@ HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a hr
           '<a href="/trending-topics-today/">Trending Topics Today</a><a href="/what-to-post-on-linkedin-today/">What to Post on LinkedIn Today</a><a href="/trending-on-x-today/">Trending on X Today</a>'
           '<a href="/ideas/">Post Ideas by Platform</a><a href="/trending/">Why Is It Trending?</a><a href="/reports/">Weekly Reports</a><a href="/methodology/">Methodology</a><a href="/embed/">Embed the Widget</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
-TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a>'
+TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro</a><a href="/redeem/">Redeem</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
@@ -1841,6 +1841,9 @@ def render(data, archive=None):
         open(fp, "w").write(pg_i)
     open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
     open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs
+    for _sub in ("pricing", "redeem", "pro"):
+        if os.path.isdir(f"site/{_sub}"):
+            shutil.copytree(f"site/{_sub}", f"dist/{_sub}", dirs_exist_ok=True)
     fit_meta_pass()
     open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\nSitemap: {SITE_URL}/news-sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))

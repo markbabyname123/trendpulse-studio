@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pro Workspace — Brands, Templates, Trend Alerts &amp; Calendar | Viral Post Ideas</title>
+<meta name="robots" content="noindex,nofollow"><link rel="canonical" href="https://viralpostideas.com/pro/"><style>body{font:16px/1.6 system-ui,-apple-system,sans-serif;max-width:980px;margin:0 auto;padding:24px;color:#0f172a;background:#f8fafc}
+a{color:#0f766e}h1{font:700 30px/1.2 Georgia,serif;margin:12px 0 8px}
+.nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-bottom:14px;border-bottom:1px solid #e2e8f0;margin-bottom:20px}
+.nav a{text-decoration:none;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:22px 0}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.card.feat{border:2px solid #0f766e;box-shadow:0 8px 24px rgba(15,118,110,.12)}
+.badge{display:inline-block;align-self:flex-start;background:#0f766e;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;text-transform:uppercase}
+.price{font-size:32px;font-weight:800;line-height:1.1}.price span{font-size:15px;font-weight:500;color:#64748b}
+ul{margin:0;padding-left:18px;flex:1;display:flex;flex-direction:column;gap:6px}
+.btn{display:inline-block;text-align:center;background:#0f766e;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px;border:0;cursor:pointer;font-size:15px}
+.btn.ghost{background:#fff;color:#0f766e;border:1px solid #0f766e}
+.btn.small{padding:6px 11px;font-size:13px}
+.box{max-width:540px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:24px;margin:18px 0}
+.panel{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:20px;margin:18px 0}
+label{display:block;font-weight:600;margin-top:10px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin-top:4px;font-family:inherit}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button[aria-pressed="true"]{background:#0f766e;color:#fff}
+.err{color:#b91c1c;font-weight:600}.ok{background:#ecfdf5;border:1px solid #10b981;border-radius:10px;padding:18px;margin-top:14px}
+.mu{color:#64748b;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;font-size:14px}th{background:#f1f5f9}</style></head><body><nav class="nav"><a href="/">Viral Post Ideas</a><a href="/breaking-news/">Breaking News</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro Workspace</a><a href="/redeem/">Redeem Code</a></nav>
+<h1>ViralPostIdeas Pro Workspace</h1>
+<div id="guest" class="box" hidden>
+  <h2>Sign in or create account</h2>
+  <div class="tabs"><button type="button" class="btn small ghost" id="g-li" aria-pressed="true">Sign in</button><button type="button" class="btn small ghost" id="g-su" aria-pressed="false">Create account</button></div>
+  <form id="af"><div id="gnw" hidden><label>Name<input id="gn" maxlength="80"></label></div><label>Email<input id="ge" type="email" required></label><label>Password<input id="gp" type="password" minlength="8" required></label><p id="gerr" class="err"></p><button class="btn" id="ggo" style="width:100%;margin-top:10px">Sign in</button></form>
+  <p class="mu" style="margin-top:12px">Have an AppSumo code? <a href="/redeem/">Redeem here</a> · <a href="/pricing/">View plans</a></p>
+</div>
+<div id="app" hidden>
+  <p class="mu">Signed in as <strong id="u-email"></strong> (<strong id="u-plan"></strong>) · <button type="button" class="btn small ghost" id="logout">Log out</button></p>
+  <div id="upg" class="panel" hidden><strong>Upgrade to ViralPostIdeas Pro</strong> to save brands, build reusable post templates, set keyword trend alerts, and manage your content calendar. <div class="row"><a class="btn small" href="https://viralpostideas-api.daniel-c52.workers.dev/api/checkout?plan=lifetime">Get Lifetime Pro — $59</a><a class="btn small ghost" href="https://viralpostideas-api.daniel-c52.workers.dev/api/checkout?plan=monthly">Pro Monthly — $29/mo</a><a class="btn small ghost" href="/redeem/">Redeem AppSumo code</a></div></div>
+  <div class="panel"><h2>1. Saved Brands</h2><form id="bf" class="row"><input id="b-name" placeholder="Brand name" style="flex:1" required><input id="b-niche" placeholder="Niche (e.g. B2B SaaS)" style="flex:1"><input id="b-voice" placeholder="Voice (e.g. sharp, founder-led)" style="flex:2"><button class="btn small" type="submit">Save Brand</button></form><div id="brands-list"></div></div>
+  <div class="panel"><h2>2. Customized Post Templates</h2><form id="tf"><div class="row"><input id="t-name" placeholder="Template name" style="flex:2" required><select id="t-plat" style="width:140px"><option>X</option><option>LinkedIn</option><option>Newsletter</option></select></div><textarea id="t-body" rows="3" placeholder="Hook: {{headline}} — Here is why this matters for {{audience}}..." required></textarea><button class="btn small" type="submit" style="margin-top:8px">Save Template</button></form><div id="tpl-list"></div></div>
+  <div class="panel"><h2>3. Keyword Trend Alerts</h2><form id="alf" class="row"><input id="al-kw" placeholder="Keywords (comma-separated, e.g. AI, Stripe, SBA)" style="flex:2" required><select id="al-freq" style="width:130px"><option value="daily">Daily</option><option value="weekly">Weekly</option></select><button class="btn small" type="submit">Add Alert</button></form><div id="alerts-list"></div></div>
+  <div class="panel"><h2>4. Content Calendar</h2><form id="cf"><div class="row"><input id="c-title" placeholder="Post title / topic" style="flex:2" required><select id="c-plat" style="width:130px"><option>X</option><option>LinkedIn</option><option>Newsletter</option></select><input id="c-date" type="date" style="width:160px" required><button class="btn small" type="submit">Schedule Post</button></div></form><div class="row"><button type="button" class="btn small ghost" id="exp-csv">Export Calendar CSV</button><button type="button" class="btn small ghost" id="exp-ics">Export Calendar iCal (.ics)</button></div><div id="cal-list"></div></div>
+</div>
+<script>
+(function(){
+  var API='https://viralpostideas-api.daniel-c52.workers.dev', $=function(i){return document.getElementById(i);}, authMode='login', calItems=[];
+  function tok(){return localStorage.getItem('vpi_token')||'';}
+  async function api(m,p,b){
+    var h={'Content-Type':'application/json'}; if(tok()) h.Authorization='Bearer '+tok();
+    var r=await fetch(API+'/api/'+p,{method:m,headers:h,body:b!==undefined?JSON.stringify(b):undefined});
+    var d=await r.json().catch(function(){return {};});
+    if(!r.ok) throw new Error(d.error||'Request failed'); return d;
+  }
+  function setAM(m){authMode=m;$('g-li').setAttribute('aria-pressed',String(m==='login'));$('g-su').setAttribute('aria-pressed',String(m==='signup'));$('gnw').hidden=m==='login';$('ggo').textContent=m==='login'?'Sign in':'Create account';}
+  $('g-li').onclick=function(){setAM('login');}; $('g-su').onclick=function(){setAM('signup');};
+  $('af').onsubmit=async function(e){e.preventDefault();$('gerr').textContent='';try{var d=await api('POST',authMode,{name:$('gn').value,email:$('ge').value,password:$('gp').value});localStorage.setItem('vpi_token',d.token);boot();}catch(x){$('gerr').textContent=x.message;}};
+  $('logout').onclick=function(){localStorage.removeItem('vpi_token');location.reload();};
+  function renderList(elId, rows, cols, delPath){
+    var box=$(elId); if(!rows.length){box.innerHTML='<p class="mu">None yet.</p>';return;}
+    var tbl=document.createElement('table'); tbl.innerHTML='<thead><tr>'+cols.map(function(c){return '<th>'+c[0]+'</th>';}).join('')+'<th></th></tr></thead><tbody></tbody>';
+    var tb=tbl.querySelector('tbody');
+    rows.forEach(function(r){
+      var tr=document.createElement('tr');
+      cols.forEach(function(c){var td=document.createElement('td'); td.textContent=r[c[1]]||''; tr.append(td);});
+      var td=document.createElement('td'); var b=document.createElement('button'); b.className='btn small ghost'; b.textContent='Delete'; b.onclick=async function(){await api('DELETE',delPath+'/'+r.id);loadWs();}; td.append(b); tr.append(td); tb.append(tr);
+    });
+    box.replaceChildren(tbl);
+  }
+  async function loadWs(){
+    var d=await api('GET','workspace'); calItems=d.calendar||[];
+    renderList('brands-list',d.brands||[],[['Brand','name'],['Niche','niche'],['Voice','voice']],'brands');
+    renderList('tpl-list',d.templates||[],[['Name','name'],['Platform','platform'],['Template','body']],'templates');
+    renderList('alerts-list',d.alerts||[],[['Keywords','keywords'],['Frequency','frequency']],'alerts');
+    renderList('cal-list',calItems,[['Date','scheduled_date'],['Platform','platform'],['Title','title'],['Status','status']],'calendar');
+  }
+  $('bf').onsubmit=async function(e){e.preventDefault();try{await api('POST','brands',{name:$('b-name').value,niche:$('b-niche').value,voice:$('b-voice').value});$('b-name').value='';loadWs();}catch(x){alert(x.message);}};
+  $('tf').onsubmit=async function(e){e.preventDefault();try{await api('POST','templates',{name:$('t-name').value,platform:$('t-plat').value,body:$('t-body').value});$('t-name').value='';$('t-body').value='';loadWs();}catch(x){alert(x.message);}};
+  $('alf').onsubmit=async function(e){e.preventDefault();try{await api('POST','alerts',{keywords:$('al-kw').value,frequency:$('al-freq').value});$('al-kw').value='';loadWs();}catch(x){alert(x.message);}};
+  $('cf').onsubmit=async function(e){e.preventDefault();try{await api('POST','calendar',{title:$('c-title').value,platform:$('c-plat').value,scheduled_date:$('c-date').value});$('c-title').value='';loadWs();}catch(x){alert(x.message);}};
+  $('exp-csv').onclick=function(){
+    var rows=[['Date','Platform','Title','Status']].concat(calItems.map(function(i){return [i.scheduled_date,i.platform,i.title,i.status];}));
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([rows.map(function(r){return r.map(function(v){return '"'+String(v||'').replace(/"/g,'""')+'"';}).join(',');}).join('\r\n')],{type:'text/csv'})); a.download='viralpostideas-calendar.csv'; a.click();
+  };
+  $('exp-ics').onclick=function(){
+    var evs=calItems.map(function(i){var d=String(i.scheduled_date||'').replace(/-/g,''); return 'BEGIN:VEVENT\r\nDTSTART;VALUE=DATE:'+d+'\r\nSUMMARY:['+i.platform+'] '+i.title+'\r\nEND:VEVENT';}).join('\r\n');
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ViralPostIdeas//EN\r\n'+evs+'\r\nEND:VCALENDAR'],{type:'text/calendar'})); a.download='viralpostideas-calendar.ics'; a.click();
+  };
+  async function boot(){
+    if(!tok()){$('guest').hidden=false;$('app').hidden=true;return;}
+    try{
+      var d=await api('GET','me'); if(!d.user){$('guest').hidden=false;$('app').hidden=true;return;}
+      $('guest').hidden=true;$('app').hidden=false;
+      $('u-email').textContent=d.user.email;
+      $('u-plan').textContent=d.user.plan==='pro_lifetime'?'Pro Lifetime':(d.user.plan==='pro_monthly'?'Pro Monthly':'Free');
+      $('upg').hidden=d.user.plan==='pro_lifetime'||d.user.plan==='pro_monthly';
+      loadWs();
+    }catch(x){$('guest').hidden=false;$('app').hidden=true;}
+  }
+  boot();
+})();
+</script></body></html>
