@@ -184,6 +184,124 @@ async function staticSlugs(env, url) {
   return { byUrl, byTitle, stale, updated };
 }
 
+
+// Dec 19 2026: live Breaking News stories that do not have an archived /story/ page yet (published since the last 2-hourly
+// build) used to link their "Copy post" / "Post on X" drafts to /breaking-news/, so X showed the generic Breaking News card
+// and clicks landed on the category page. They now get their own /story/<slug>/ page, rendered on demand by this worker with the
+// story headline as og:title, until the next build publishes the permanent static page (same slug rules as build.py slugify).
+function slugify(title, maxlen = 70) {
+  let t = String(title || "").normalize("NFKD").replace(/[^\x00-\x7F]/g, "").toLowerCase().replace(/&/g, " and ");
+  t = t.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (t.length > maxlen) { const cut = t.slice(0, maxlen); const i = cut.lastIndexOf("-"); t = (i > 0 ? cut.slice(0, i) : "") || cut; }
+  return t || "story";
+}
+const liveKey = (slug) => new Request(`${SITE}/__live-story/${encodeURIComponent(slug)}`, { method: "GET" });
+const LIVE_KEEP_S = 3 * 86400;   // remember live stories for 3 days so shared links keep working after they leave the 12h live feed
+async function rememberLive(items) {
+  const cache = caches.default;
+  await Promise.all(items.filter((x) => x.live_only).map(async (x) => {
+    try {
+      const k = liveKey(x.slug);
+      if (await cache.match(k)) return;
+      await cache.put(k, new Response(JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published }),
+        { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${LIVE_KEEP_S}` } }));
+    } catch (e) {}
+  }));
+}
+const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function publisherImage(articleUrl) {
+  // the publisher's own preview image, so the X card shows the story picture instead of the generic site card
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 3500);
+    const r = await fetch(articleUrl, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "text/html" }, cf: { cacheTtl: 86400, cacheEverything: true } });
+    clearTimeout(timer);
+    if (!r.ok) return "";
+    const html = (await r.text()).slice(0, 300000);
+    for (const re of [/<meta[^>]+(?:property|name)=["']og:image(?::url)?["'][^>]*content=["']([^"']+)["']/i, /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']og:image(?::url)?["']/i, /<meta[^>]+name=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']/i]) {
+      const m = html.match(re);
+      if (m) { const u = decodeEnt(m[1]).trim(); if (/^https:\/\//.test(u)) return u; }
+    }
+  } catch (e) {}
+  return "";
+}
+
+function liveStoryHtml(st, img) {
+  const url = `${SITE}/story/${st.slug}/`;
+  const t = escH(st.title), src = escH(st.source || "a major news service");
+  const also = (st.also || []).slice(0, 3);
+  const cov = also.length ? `Also reported by ${escH(also.join(", "))}.` : `Reported by ${src}.`;
+  const desc = `${cov.replace(/&/g, "&")} Breaking news on Viral Post Ideas, with ready-to-post drafts.`;
+  const ogImg = img || `${SITE}/og-default.png`;
+  const when = st.published ? new Date(st.published) : null;
+  const whenTxt = when && !isNaN(when) ? when.toUTCString().replace(/:\d\d GMT/, " UTC") : "";
+  const art = escH(st.url);
+  const post = `\u{1F6A8} ${st.title}\n\n${also.length ? "Also reported by " + also.join(", ") + "." : "Reported by " + (st.source || "") + "."}\n\n${url}`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t}</title>
+<meta name="description" content="${escH(st.title)}: ${desc}">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="${url}">
+<meta property="og:title" content="${t}">
+<meta property="og:description" content="${desc}">
+<meta property="og:type" content="article">
+<meta property="og:url" content="${url}">
+<meta property="og:site_name" content="Viral Post Ideas">
+<meta name="twitter:title" content="${t}">
+<meta name="twitter:description" content="${desc}">
+<meta property="og:image" content="${escH(ogImg)}"><meta property="og:image:alt" content="${t}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escH(ogImg)}"><meta name="twitter:image:alt" content="${t}">
+<link rel="alternate" type="application/rss+xml" title="Viral Post Ideas: most viral stories" href="/feed.xml">
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-TM5RLLT8RM"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-TM5RLLT8RM');</script></head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="/"><span class="pulse"></span>Viral <b>Post Ideas</b></a>
+    <nav><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a></nav>
+  </div>
+</header>
+<section class="hero wrap">
+  <p class="muted"><a href="/">Viral Post Ideas</a> › <a href="/breaking-news/">🔴 Breaking News</a></p>
+  <h1>${t}</h1>
+  <div class="why"><b>About this story:</b> <b>${t}</b> was reported by ${src}${whenTxt ? " (" + escH(whenTxt) + ")" : ""}.${also.length ? " Also reported by " + escH(also.join(", ")) + "." : ""} <a href="${art}" rel="noopener nofollow" target="_blank">Read the original at ${src} ↗</a></div>
+  <div class="stats"><span class="bdg brk">🚨 Breaking</span><span>Source: <a href="${art}" rel="noopener nofollow" target="_blank">${src}</a></span>${whenTxt ? "<span>" + escH(whenTxt) + "</span>" : ""}</div>
+  <p><a class="btn" href="${art}" rel="noopener nofollow" target="_blank">Read the full story at ${src} ↗</a></p>
+  <h2>Ready-to-post draft for X</h2>
+  <pre class="draft">${escH(post)}</pre>
+  <p><a href="https://x.com/intent/post?text=${encodeURIComponent(post)}" target="_blank" rel="noopener noreferrer">Post on X</a> · <a href="/breaking-news/">More breaking news →</a> · <a href="/">Today's trending stories →</a></p>
+</section>
+<footer class="foot"><div class="wrap"><p><b>Viral Post Ideas</b> · <a href="/breaking-news/">Breaking News</a> · <a href="/archive/">Story archive</a> · <a href="/sources/">Sources</a></p></div></footer>
+</body>
+</html>
+`;
+}
+
+async function liveStoryPage(request, env, ctx, slug) {
+  const asset = await env.ASSETS.fetch(request);
+  if (asset.status !== 404) return asset;          // permanent static story page (or redirect) wins
+  if (request.method !== "GET" && request.method !== "HEAD") return asset;
+  let st = null;
+  try { const hit = await caches.default.match(liveKey(slug)); if (hit) st = await hit.json(); } catch (e) {}
+  if (!st) {
+    try {
+      const data = await buildBreaking(env, new URL(request.url));
+      const found = (data.items || []).find((x) => x.slug === slug);
+      if (found && found.live_only) { st = found; ctx.waitUntil(rememberLive(data.items)); }
+    } catch (e) {}
+  }
+  if (!st) return asset;
+  const img = await publisherImage(st.url);
+  const html = liveStoryHtml(st, img);
+  return new Response(request.method === "HEAD" ? null : html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Live-Story": "1" } });
+}
+
 async function buildBreaking(env, url) {
   const results = await Promise.all(FEEDS.map(pullFeed));
   const ok = results.filter((r) => r.ok).length;
@@ -210,10 +328,20 @@ async function buildBreaking(env, url) {
     items.push(it);
     if (items.length >= MAX_ITEMS) break;
   }
+  const takenSlugs = new Set([].concat(Object.values(byUrl), Object.values(byTitle)));
   const out = items.map((it) => {
-    const slug = byUrl[it.url] || byUrl[it.url.split("#")[0]] || byTitle[normTitle(it.title)];
-    const link = slug ? `${SITE}/story/${slug}/` : `${SITE}/breaking-news/`;
-    return { id: hash(it.url), title: it.title, source: it.source, also: it.also, url: it.url, published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 60000)), slug: slug || null, link, drafts: drafts(it, link) };
+    const id = hash(it.url);
+    let slug = byUrl[it.url] || byUrl[it.url.split("#")[0]] || byTitle[normTitle(it.title)];
+    let liveOnly = false;
+    if (!slug) {   // not archived yet: give it its own /story/ page (served live by liveStoryPage) instead of the /breaking-news/ category page
+      liveOnly = true;
+      const base = slugify(it.title);
+      slug = takenSlugs.has(base) ? `${base}-${id.slice(0, 4)}` : base;
+      if (takenSlugs.has(slug)) slug = `${base}-${id}`;
+      takenSlugs.add(slug);
+    }
+    const link = `${SITE}/story/${slug}/`;
+    return { id, title: it.title, source: it.source, also: it.also, url: it.url, published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 60000)), slug, link, drafts: drafts(it, link), ...(liveOnly ? { live_only: true } : {}) };
   });
   // If the live pull came back empty (all feeds down), fall back to the last static build so the section is never blank.
   if (!out.length && stale.length) {
@@ -235,7 +363,7 @@ async function breakingApi(request, env, ctx) {
   const body = JSON.stringify(data);
   const resp = new Response(request.method === "HEAD" ? null : body, { headers: { ...heads, "X-Breaking-Cache": "MISS" } });
   // only cache a genuine live pull (a fallback answer is retried on the next request)
-  if (data.live && data.items.length) ctx.waitUntil(cache.put(cacheKey, new Response(body, { headers: heads })));
+  if (data.live && data.items.length) ctx.waitUntil(Promise.all([cache.put(cacheKey, new Response(body, { headers: heads })), rememberLive(data.items)]));
   else resp.headers.set("Cache-Control", "public, max-age=30, s-maxage=30");
   return resp;
 }
@@ -244,6 +372,8 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/breaking-news" && (request.method === "GET" || request.method === "HEAD")) return breakingApi(request, env, ctx);
+    const sm = url.pathname.match(/^\/story\/([a-z0-9-]+)\/?$/);
+    if (sm && (request.method === "GET" || request.method === "HEAD")) return liveStoryPage(request, env, ctx, sm[1]);
     if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
       const id = url.searchParams.get("id");
       const ind = url.searchParams.get("i");
