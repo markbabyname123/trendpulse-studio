@@ -1,29 +1,689 @@
-// Cloudflare Pages advanced-mode worker. Routed only for "/" and "/api/*" (see _routes.json), so static pages never invoke it.
-//  1) Old permalinks looked like /?id=<id>[&i=<industry>]. They 301 to the clean story page /story/<slug>/
-//     (and /?i=<industry> to /industry/<industry>/). Everything else is served untouched from the static assets.
-//  2) /api/breaking-news: LIVE breaking news. Fetches the national news-service RSS feeds in parallel (short timeout each,
-//     one slow feed never blocks), dedupes, sorts newest first, writes copy-ready drafts that link back to viralpostideas.com,
-//     and caches the JSON at the Cloudflare edge for 5 minutes (Cache API + Cache-Control), so the Breaking News section
-//     refreshes every 5 minutes with no rebuild, no GitHub run and no cost (a few hundred feed fetches/day, far under the free tier).
-let idmap = null;
+// node_modules/@resvg/resvg-wasm/index.mjs
+var wasm;
+var heap = new Array(128).fill(void 0);
+heap.push(void 0, null, true, false);
+var heap_next = heap.length;
+function addHeapObject(obj) {
+  if (heap_next === heap.length)
+    heap.push(heap.length + 1);
+  const idx = heap_next;
+  heap_next = heap[idx];
+  heap[idx] = obj;
+  return idx;
+}
+function getObject(idx) {
+  return heap[idx];
+}
+function dropObject(idx) {
+  if (idx < 132)
+    return;
+  heap[idx] = heap_next;
+  heap_next = idx;
+}
+function takeObject(idx) {
+  const ret = getObject(idx);
+  dropObject(idx);
+  return ret;
+}
+var WASM_VECTOR_LEN = 0;
+var cachedUint8Memory0 = null;
+function getUint8Memory0() {
+  if (cachedUint8Memory0 === null || cachedUint8Memory0.byteLength === 0) {
+    cachedUint8Memory0 = new Uint8Array(wasm.memory.buffer);
+  }
+  return cachedUint8Memory0;
+}
+var cachedTextEncoder = typeof TextEncoder !== "undefined" ? new TextEncoder("utf-8") : { encode: () => {
+  throw Error("TextEncoder not available");
+} };
+var encodeString = typeof cachedTextEncoder.encodeInto === "function" ? function(arg, view) {
+  return cachedTextEncoder.encodeInto(arg, view);
+} : function(arg, view) {
+  const buf = cachedTextEncoder.encode(arg);
+  view.set(buf);
+  return {
+    read: arg.length,
+    written: buf.length
+  };
+};
+function passStringToWasm0(arg, malloc, realloc) {
+  if (realloc === void 0) {
+    const buf = cachedTextEncoder.encode(arg);
+    const ptr2 = malloc(buf.length, 1) >>> 0;
+    getUint8Memory0().subarray(ptr2, ptr2 + buf.length).set(buf);
+    WASM_VECTOR_LEN = buf.length;
+    return ptr2;
+  }
+  let len = arg.length;
+  let ptr = malloc(len, 1) >>> 0;
+  const mem = getUint8Memory0();
+  let offset = 0;
+  for (; offset < len; offset++) {
+    const code = arg.charCodeAt(offset);
+    if (code > 127)
+      break;
+    mem[ptr + offset] = code;
+  }
+  if (offset !== len) {
+    if (offset !== 0) {
+      arg = arg.slice(offset);
+    }
+    ptr = realloc(ptr, len, len = offset + arg.length * 3, 1) >>> 0;
+    const view = getUint8Memory0().subarray(ptr + offset, ptr + len);
+    const ret = encodeString(arg, view);
+    offset += ret.written;
+    ptr = realloc(ptr, len, offset, 1) >>> 0;
+  }
+  WASM_VECTOR_LEN = offset;
+  return ptr;
+}
+function isLikeNone(x) {
+  return x === void 0 || x === null;
+}
+var cachedInt32Memory0 = null;
+function getInt32Memory0() {
+  if (cachedInt32Memory0 === null || cachedInt32Memory0.byteLength === 0) {
+    cachedInt32Memory0 = new Int32Array(wasm.memory.buffer);
+  }
+  return cachedInt32Memory0;
+}
+var cachedTextDecoder = typeof TextDecoder !== "undefined" ? new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }) : { decode: () => {
+  throw Error("TextDecoder not available");
+} };
+if (typeof TextDecoder !== "undefined") {
+  cachedTextDecoder.decode();
+}
+function getStringFromWasm0(ptr, len) {
+  ptr = ptr >>> 0;
+  return cachedTextDecoder.decode(getUint8Memory0().subarray(ptr, ptr + len));
+}
+function _assertClass(instance, klass) {
+  if (!(instance instanceof klass)) {
+    throw new Error(`expected instance of ${klass.name}`);
+  }
+  return instance.ptr;
+}
+function handleError(f, args) {
+  try {
+    return f.apply(this, args);
+  } catch (e) {
+    wasm.__wbindgen_exn_store(addHeapObject(e));
+  }
+}
+var BBoxFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_bbox_free(ptr >>> 0));
+var BBox = class _BBox {
+  static __wrap(ptr) {
+    ptr = ptr >>> 0;
+    const obj = Object.create(_BBox.prototype);
+    obj.__wbg_ptr = ptr;
+    BBoxFinalization.register(obj, obj.__wbg_ptr, obj);
+    return obj;
+  }
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    BBoxFinalization.unregister(this);
+    return ptr;
+  }
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_bbox_free(ptr);
+  }
+  /**
+  * @returns {number}
+  */
+  get x() {
+    const ret = wasm.__wbg_get_bbox_x(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * @param {number} arg0
+  */
+  set x(arg0) {
+    wasm.__wbg_set_bbox_x(this.__wbg_ptr, arg0);
+  }
+  /**
+  * @returns {number}
+  */
+  get y() {
+    const ret = wasm.__wbg_get_bbox_y(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * @param {number} arg0
+  */
+  set y(arg0) {
+    wasm.__wbg_set_bbox_y(this.__wbg_ptr, arg0);
+  }
+  /**
+  * @returns {number}
+  */
+  get width() {
+    const ret = wasm.__wbg_get_bbox_width(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * @param {number} arg0
+  */
+  set width(arg0) {
+    wasm.__wbg_set_bbox_width(this.__wbg_ptr, arg0);
+  }
+  /**
+  * @returns {number}
+  */
+  get height() {
+    const ret = wasm.__wbg_get_bbox_height(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * @param {number} arg0
+  */
+  set height(arg0) {
+    wasm.__wbg_set_bbox_height(this.__wbg_ptr, arg0);
+  }
+};
+var RenderedImageFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_renderedimage_free(ptr >>> 0));
+var RenderedImage = class _RenderedImage {
+  static __wrap(ptr) {
+    ptr = ptr >>> 0;
+    const obj = Object.create(_RenderedImage.prototype);
+    obj.__wbg_ptr = ptr;
+    RenderedImageFinalization.register(obj, obj.__wbg_ptr, obj);
+    return obj;
+  }
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    RenderedImageFinalization.unregister(this);
+    return ptr;
+  }
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_renderedimage_free(ptr);
+  }
+  /**
+  * Get the PNG width
+  * @returns {number}
+  */
+  get width() {
+    const ret = wasm.renderedimage_width(this.__wbg_ptr);
+    return ret >>> 0;
+  }
+  /**
+  * Get the PNG height
+  * @returns {number}
+  */
+  get height() {
+    const ret = wasm.renderedimage_height(this.__wbg_ptr);
+    return ret >>> 0;
+  }
+  /**
+  * Write the image data to Uint8Array
+  * @returns {Uint8Array}
+  */
+  asPng() {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.renderedimage_asPng(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      return takeObject(r0);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * Get the RGBA pixels of the image
+  * @returns {Uint8Array}
+  */
+  get pixels() {
+    const ret = wasm.renderedimage_pixels(this.__wbg_ptr);
+    return takeObject(ret);
+  }
+};
+var ResvgFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_resvg_free(ptr >>> 0));
+var Resvg = class {
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    ResvgFinalization.unregister(this);
+    return ptr;
+  }
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_resvg_free(ptr);
+  }
+  /**
+  * @param {Uint8Array | string} svg
+  * @param {string | undefined} [options]
+  * @param {Array<any> | undefined} [custom_font_buffers]
+  */
+  constructor(svg, options, custom_font_buffers) {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      var ptr0 = isLikeNone(options) ? 0 : passStringToWasm0(options, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      var len0 = WASM_VECTOR_LEN;
+      wasm.resvg_new(retptr, addHeapObject(svg), ptr0, len0, isLikeNone(custom_font_buffers) ? 0 : addHeapObject(custom_font_buffers));
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      this.__wbg_ptr = r0 >>> 0;
+      return this;
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * Get the SVG width
+  * @returns {number}
+  */
+  get width() {
+    const ret = wasm.resvg_width(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * Get the SVG height
+  * @returns {number}
+  */
+  get height() {
+    const ret = wasm.resvg_height(this.__wbg_ptr);
+    return ret;
+  }
+  /**
+  * Renders an SVG in Wasm
+  * @returns {RenderedImage}
+  */
+  render() {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.resvg_render(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      return RenderedImage.__wrap(r0);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * Output usvg-simplified SVG string
+  * @returns {string}
+  */
+  toString() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.resvg_toString(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      deferred1_0 = r0;
+      deferred1_1 = r1;
+      return getStringFromWasm0(r0, r1);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+      wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+  }
+  /**
+  * Calculate a maximum bounding box of all visible elements in this SVG.
+  *
+  * Note: path bounding box are approx values.
+  * @returns {BBox | undefined}
+  */
+  innerBBox() {
+    const ret = wasm.resvg_innerBBox(this.__wbg_ptr);
+    return ret === 0 ? void 0 : BBox.__wrap(ret);
+  }
+  /**
+  * Calculate a maximum bounding box of all visible elements in this SVG.
+  * This will first apply transform.
+  * Similar to `SVGGraphicsElement.getBBox()` DOM API.
+  * @returns {BBox | undefined}
+  */
+  getBBox() {
+    const ret = wasm.resvg_getBBox(this.__wbg_ptr);
+    return ret === 0 ? void 0 : BBox.__wrap(ret);
+  }
+  /**
+  * Use a given `BBox` to crop the svg. Currently this method simply changes
+  * the viewbox/size of the svg and do not move the elements for simplicity
+  * @param {BBox} bbox
+  */
+  cropByBBox(bbox) {
+    _assertClass(bbox, BBox);
+    wasm.resvg_cropByBBox(this.__wbg_ptr, bbox.__wbg_ptr);
+  }
+  /**
+  * @returns {Array<any>}
+  */
+  imagesToResolve() {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      wasm.resvg_imagesToResolve(retptr, this.__wbg_ptr);
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      var r2 = getInt32Memory0()[retptr / 4 + 2];
+      if (r2) {
+        throw takeObject(r1);
+      }
+      return takeObject(r0);
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+  /**
+  * @param {string} href
+  * @param {Uint8Array} buffer
+  */
+  resolveImage(href, buffer) {
+    try {
+      const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+      const ptr0 = passStringToWasm0(href, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      wasm.resvg_resolveImage(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(buffer));
+      var r0 = getInt32Memory0()[retptr / 4 + 0];
+      var r1 = getInt32Memory0()[retptr / 4 + 1];
+      if (r1) {
+        throw takeObject(r0);
+      }
+    } finally {
+      wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+  }
+};
+async function __wbg_load(module, imports) {
+  if (typeof Response === "function" && module instanceof Response) {
+    if (typeof WebAssembly.instantiateStreaming === "function") {
+      try {
+        return await WebAssembly.instantiateStreaming(module, imports);
+      } catch (e) {
+        if (module.headers.get("Content-Type") != "application/wasm") {
+          console.warn("`WebAssembly.instantiateStreaming` failed because your server does not serve wasm with `application/wasm` MIME type. Falling back to `WebAssembly.instantiate` which is slower. Original error:\n", e);
+        } else {
+          throw e;
+        }
+      }
+    }
+    const bytes = await module.arrayBuffer();
+    return await WebAssembly.instantiate(bytes, imports);
+  } else {
+    const instance = await WebAssembly.instantiate(module, imports);
+    if (instance instanceof WebAssembly.Instance) {
+      return { instance, module };
+    } else {
+      return instance;
+    }
+  }
+}
+function __wbg_get_imports() {
+  const imports = {};
+  imports.wbg = {};
+  imports.wbg.__wbg_new_28c511d9baebfa89 = function(arg0, arg1) {
+    const ret = new Error(getStringFromWasm0(arg0, arg1));
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbindgen_memory = function() {
+    const ret = wasm.memory;
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_buffer_12d079cc21e14bdb = function(arg0) {
+    const ret = getObject(arg0).buffer;
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_newwithbyteoffsetandlength_aa4a17c33a06e5cb = function(arg0, arg1, arg2) {
+    const ret = new Uint8Array(getObject(arg0), arg1 >>> 0, arg2 >>> 0);
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbindgen_object_drop_ref = function(arg0) {
+    takeObject(arg0);
+  };
+  imports.wbg.__wbg_new_63b92bc8671ed464 = function(arg0) {
+    const ret = new Uint8Array(getObject(arg0));
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_values_839f3396d5aac002 = function(arg0) {
+    const ret = getObject(arg0).values();
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_next_196c84450b364254 = function() {
+    return handleError(function(arg0) {
+      const ret = getObject(arg0).next();
+      return addHeapObject(ret);
+    }, arguments);
+  };
+  imports.wbg.__wbg_done_298b57d23c0fc80c = function(arg0) {
+    const ret = getObject(arg0).done;
+    return ret;
+  };
+  imports.wbg.__wbg_value_d93c65011f51a456 = function(arg0) {
+    const ret = getObject(arg0).value;
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_instanceof_Uint8Array_2b3bbecd033d19f6 = function(arg0) {
+    let result;
+    try {
+      result = getObject(arg0) instanceof Uint8Array;
+    } catch (_) {
+      result = false;
+    }
+    const ret = result;
+    return ret;
+  };
+  imports.wbg.__wbindgen_string_get = function(arg0, arg1) {
+    const obj = getObject(arg1);
+    const ret = typeof obj === "string" ? obj : void 0;
+    var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    var len1 = WASM_VECTOR_LEN;
+    getInt32Memory0()[arg0 / 4 + 1] = len1;
+    getInt32Memory0()[arg0 / 4 + 0] = ptr1;
+  };
+  imports.wbg.__wbg_new_16b304a2cfa7ff4a = function() {
+    const ret = new Array();
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbindgen_string_new = function(arg0, arg1) {
+    const ret = getStringFromWasm0(arg0, arg1);
+    return addHeapObject(ret);
+  };
+  imports.wbg.__wbg_push_a5b05aedc7234f9f = function(arg0, arg1) {
+    const ret = getObject(arg0).push(getObject(arg1));
+    return ret;
+  };
+  imports.wbg.__wbg_length_c20a40f15020d68a = function(arg0) {
+    const ret = getObject(arg0).length;
+    return ret;
+  };
+  imports.wbg.__wbg_set_a47bac70306a19a7 = function(arg0, arg1, arg2) {
+    getObject(arg0).set(getObject(arg1), arg2 >>> 0);
+  };
+  imports.wbg.__wbindgen_throw = function(arg0, arg1) {
+    throw new Error(getStringFromWasm0(arg0, arg1));
+  };
+  return imports;
+}
+function __wbg_init_memory(imports, maybe_memory) {
+}
+function __wbg_finalize_init(instance, module) {
+  wasm = instance.exports;
+  __wbg_init.__wbindgen_wasm_module = module;
+  cachedInt32Memory0 = null;
+  cachedUint8Memory0 = null;
+  return wasm;
+}
+async function __wbg_init(input) {
+  if (wasm !== void 0)
+    return wasm;
+  if (typeof input === "undefined") {
+    input = new URL("index_bg.wasm", void 0);
+  }
+  const imports = __wbg_get_imports();
+  if (typeof input === "string" || typeof Request === "function" && input instanceof Request || typeof URL === "function" && input instanceof URL) {
+    input = fetch(input);
+  }
+  __wbg_init_memory(imports);
+  const { instance, module } = await __wbg_load(await input, imports);
+  return __wbg_finalize_init(instance, module);
+}
+var dist_default = __wbg_init;
+var initialized = false;
+var initWasm = async (module_or_path) => {
+  if (initialized) {
+    throw new Error("Already initialized. The `initWasm()` function can be used only once.");
+  }
+  await dist_default(await module_or_path);
+  initialized = true;
+};
+var Resvg2 = class extends Resvg {
+  /**
+   * @param {Uint8Array | string} svg
+   * @param {ResvgRenderOptions | undefined} options
+   */
+  constructor(svg, options) {
+    if (!initialized)
+      throw new Error("Wasm has not been initialized. Call `initWasm()` function.");
+    const font = options?.font;
+    if (!!font && isCustomFontsOptions(font)) {
+      const serializableOptions = {
+        ...options,
+        font: {
+          ...font,
+          fontBuffers: void 0
+        }
+      };
+      super(svg, JSON.stringify(serializableOptions), font.fontBuffers);
+    } else {
+      super(svg, JSON.stringify(options));
+    }
+  }
+};
+function isCustomFontsOptions(value) {
+  return Object.prototype.hasOwnProperty.call(value, "fontBuffers");
+}
+
+// ogcard.js
+import RESVG_WASM from "./resvg-FJSFOL2O.wasm";
+var ogReady = null;
+async function ogAssets(env, url) {
+  if (!ogReady) ogReady = (async () => {
+    const get = async (p) => {
+      const r = await env.ASSETS.fetch(new URL(p, url));
+      if (!r.ok) throw new Error("missing " + p);
+      return new Uint8Array(await r.arrayBuffer());
+    };
+    const [bold, reg] = await Promise.all([get("/_og/og-bold.ttf"), get("/_og/og-regular.ttf")]);
+    await initWasm(RESVG_WASM);
+    return { font: { fontBuffers: [bold, reg], defaultFontFamily: "DejaVu Sans", loadSystemFonts: false } };
+  })().catch((e) => {
+    ogReady = null;
+    throw e;
+  });
+  return ogReady;
+}
+var xmlEsc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+function ogMeasure(fonts, text, size, bold) {
+  if (!text) return 0;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="8000" height="300"><text x="0" y="150" font-family="DejaVu Sans" font-weight="${bold ? 700 : 400}" font-size="${size}">${xmlEsc(text)}</text></svg>`;
+  const r = new Resvg2(svg, { font: fonts });
+  const b = r.getBBox();
+  const w = b ? b.x + b.width : 0;
+  try {
+    b && b.free();
+    r.free();
+  } catch (e) {
+  }
+  return w;
+}
+function ogCardSvg(fonts, title, badge) {
+  const W = 1200, H = 630;
+  const m = (t, s, b) => ogMeasure(fonts, t, s, b);
+  const bw = m(badge, 28, true);
+  const top = 212, bottom = H - 116;
+  const wrap = (text, sz) => {
+    const out = [];
+    let cur = "";
+    for (const w of String(text).split(/\s+/).filter(Boolean)) {
+      const t = (cur + " " + w).trim();
+      if (m(t, sz, true) <= W - 150 || !cur) cur = t;
+      else {
+        out.push(cur);
+        cur = w;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  let size = 72, lines, lh;
+  while (true) {
+    lines = wrap(title, size);
+    lh = Math.trunc(size * 1.2);
+    if (lines.length <= 4 && lines.length * lh <= bottom - top || size <= 36) break;
+    size -= 4;
+  }
+  while (lines.length * lh > bottom - top && lines.length > 1) {
+    lines = lines.slice(0, -1);
+    lines[lines.length - 1] = lines[lines.length - 1].replace(/[ .,]+$/, "") + "\u2026";
+  }
+  let y = top + Math.max(0, Math.floor((bottom - top - lines.length * lh) / 2));
+  const heads = lines.map((ln) => {
+    const el = `<text x="72" y="${y}" dominant-baseline="text-before-edge" font-family="DejaVu Sans" font-weight="700" font-size="${size}" fill="#f8fafc">${xmlEsc(ln)}</text>`;
+    y += lh;
+    return el;
+  }).join("");
+  const tag2 = "Story + ready-to-post drafts";
+  const tagW = m(tag2, 28, false);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(11,17,32)"/><stop offset="1" stop-color="rgb(21,29,54)"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#g)"/><rect x="0" y="0" width="16" height="${H}" fill="#22d3ee"/><text x="72" y="52" dominant-baseline="text-before-edge" font-family="DejaVu Sans" font-weight="700" font-size="34" fill="#22d3ee">Viral Post Ideas</text><rect x="72" y="124" width="${(bw + 40).toFixed(1)}" height="52" rx="26" fill="#1e293b" stroke="#334155" stroke-width="2"/><text x="92" y="133" dominant-baseline="text-before-edge" font-family="DejaVu Sans" font-weight="700" font-size="28" fill="#e2e8f0">${xmlEsc(badge)}</text>` + heads + `<line x1="72" y1="${H - 92}" x2="${W - 72}" y2="${H - 92}" stroke="#334155" stroke-width="2"/><text x="72" y="${H - 70}" dominant-baseline="text-before-edge" font-family="DejaVu Sans" font-weight="400" font-size="28" fill="#94a3b8">viralpostideas.com</text><text x="${(W - 72 - tagW).toFixed(1)}" y="${H - 70}" dominant-baseline="text-before-edge" font-family="DejaVu Sans" font-weight="400" font-size="28" fill="#94a3b8">${tag2}</text></svg>`;
+}
+async function renderOgCard(env, url, title, source) {
+  const { font } = await ogAssets(env, url);
+  const src = String(source || "").split(" \xB7 ");
+  const badge = (src[0] === "Mastodon trending" && src.length > 1 ? src[1].trim() : src[0].replace(" trending", "")).trim() || "Breaking news";
+  const svg = ogCardSvg(font, String(title || "").replace(/[\u0000-\u001f]/g, " "), badge);
+  const img = new Resvg2(svg, { font });
+  const png = img.render().asPng();
+  try {
+    img.free();
+  } catch (e) {
+  }
+  return png;
+}
+
+// worker-entry.js
+var idmap = null;
 async function loadMap(env, url) {
   if (idmap) return idmap;
   try {
     const r = await env.ASSETS.fetch(new URL("/data/idmap.json", url));
     if (r.ok) idmap = await r.json();
-  } catch (e) {}
+  } catch (e) {
+  }
   return idmap || {};
 }
-
-const SITE = "https://viralpostideas.com";
-const TTL = 300;               // seconds: edge + browser cache
-const FEED_TIMEOUT_MS = 4500;  // per feed
-const SLOW_FEED_TIMEOUT_MS = 14000;  // feeds.washingtonpost.com regularly takes 8-10 s to answer, so it always timed out at 4.5 s
-const MAX_AGE_H = 12;          // only stories whose newest report is under 12 hours old
-const MAX_PER_SERVICE = 5;     // no single service floods the list
-const MAX_ITEMS = 50;  // Dec 13 2026: 50 so newly added outlets (e.g. CNN) are not cut off just below the top 40
-const BANNED = /al[ -]?jazeera/i;   // Dec 11 2026: Al Jazeera removed at Daniel's request
-const FEEDS = [
+var SITE = "https://viralpostideas.com";
+var TTL = 300;
+var FEED_TIMEOUT_MS = 4500;
+var SLOW_FEED_TIMEOUT_MS = 14e3;
+var MAX_AGE_H = 12;
+var MAX_PER_SERVICE = 5;
+var MAX_ITEMS = 50;
+var BANNED = /al[ -]?jazeera/i;
+var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
   ["ABC News", "https://abcnews.com/abcnews/usheadlines"],
   ["CBS News", "https://www.cbsnews.com/latest/rss/us"],
@@ -32,7 +692,8 @@ const FEEDS = [
   // CNN (added Dec 13 2026): CNN's rss.cnn.com RSS endpoints no longer respond, so use CNN's official Google News sitemap
   // (HTTP 200, direct, fresh items with news:title + news:publication_date). Parsed by the <url> branch in parseFeed.
   ["CNN", "https://www.cnn.com/sitemap/news.xml"],
-  ["TMZ", "https://www.tmz.com/rss.xml"],  // added Dec 13 2026 (Daniel: add TMZ); official TMZ RSS, HTTP 200, fresh items
+  ["TMZ", "https://www.tmz.com/rss.xml"],
+  // added Dec 13 2026 (Daniel: add TMZ); official TMZ RSS, HTTP 200, fresh items
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],
   ["The New York Times", "https://rss.nytimes.com/services/xml/rss/nyt/US.xml"],
@@ -90,30 +751,30 @@ const FEEDS = [
   ["Seeking Alpha", "https://seekingalpha.com/market_currents.xml"],
   ["CoinDesk", "https://feeds.feedburner.com/CoinDesk"]
 ];
-const SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
-const STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
-
-const decodeEnt = (s) => s
-  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
-const clean = (s) => decodeEnt(String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-const tag = (block, name) => { const m = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i")); return m ? m[1] : ""; };
-
+var SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
+var STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
+var decodeEnt = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+var clean = (s) => decodeEnt(String(s || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+var tag = (block, name) => {
+  const m = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
+  return m ? m[1] : "";
+};
 function parseFeed(xml, service) {
   const out = [];
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/gi) || [];
   for (const b of blocks) {
     const title = clean(tag(b, "title"));
     let link = clean(tag(b, "link"));
-    if (!link) { const m = b.match(/<link[^>]+href=["']([^"']+)["']/i); link = m ? decodeEnt(m[1]) : ""; }
+    if (!link) {
+      const m = b.match(/<link[^>]+href=["']([^"']+)["']/i);
+      link = m ? decodeEnt(m[1]) : "";
+    }
     const d = clean(tag(b, "pubDate") || tag(b, "dc:date") || tag(b, "published") || tag(b, "updated"));
     const t = Date.parse(d);
     if (!title || !/^https?:\/\//.test(link) || !t) continue;
     if (BANNED.test(title) || /aljazeera/i.test(link)) continue;
     out.push({ title, url: link, source: service, t });
   }
-  // Google News sitemaps (<urlset> of <url> entries), e.g. CNN's official news sitemap
   if (!blocks.length && /<urlset[\s>]/i.test(xml)) {
     for (const b of xml.match(/<url[\s>][\s\S]*?<\/url>/gi) || []) {
       const title = clean(tag(b, "news:title"));
@@ -127,7 +788,6 @@ function parseFeed(xml, service) {
   }
   return out;
 }
-
 async function pullFeed([service, url]) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
@@ -137,31 +797,47 @@ async function pullFeed([service, url]) {
     return { service, ok: true, items: parseFeed(await r.text(), service) };
   } catch (e) {
     return { service, ok: false, items: [] };
-  } finally { clearTimeout(timer); }
+  } finally {
+    clearTimeout(timer);
+  }
 }
-
-const toks = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
-const jac = (a, b) => { let i = 0; for (const x of a) if (b.has(x)) i++; return i / (a.size + b.size - i || 1); };
-const hash = (s) => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
-
+var toks = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w)));
+var jac = (a, b) => {
+  let i = 0;
+  for (const x of a) if (b.has(x)) i++;
+  return i / (a.size + b.size - i || 1);
+};
+var hash = (s) => {
+  let h = 5381;
+  for (const c of s) h = (h * 33 ^ c.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+};
 function drafts(it, link) {
   const t = it.title, src = it.source;
   const also = it.also || [];
   const cov = also.length ? `Also reported by ${also.slice(0, 3).join(", ")}.` : `Reported by ${src}.`;
-  const fit = (parts, max) => { const b = parts.slice(); const txt = () => b.join("\n\n"); while (txt().length > max && b.length > 2) b.splice(b.length - 2, 1); return txt(); };
-  const x = fit([`🚨 ${t}`, cov, link], 270);
-  const linkedin = `🚨 Breaking: ${t}\n\n${cov}\n\nLive breaking news: ${link}`;
-  const hooks = [`🚨 Breaking: ${t}`, `Just in from ${src}: ${t}`];
+  const fit = (parts, max) => {
+    const b = parts.slice();
+    const txt = () => b.join("\n\n");
+    while (txt().length > max && b.length > 2) b.splice(b.length - 2, 1);
+    return txt();
+  };
+  const x = fit([`\u{1F6A8} ${t}`, cov, link], 270);
+  const linkedin = `\u{1F6A8} Breaking: ${t}
+
+${cov}
+
+Live breaking news: ${link}`;
+  const hooks = [`\u{1F6A8} Breaking: ${t}`, `Just in from ${src}: ${t}`];
   if (also.length) hooks.push(`${1 + also.length} news services are reporting this: ${t}`);
-  return { x, linkedin, hooks: hooks.map((h) => `${h}\n\n${link}`) };
+  return { x, linkedin, hooks: hooks.map((h) => `${h}
+
+${link}`) };
 }
-
-const normTitle = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
+var normTitle = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 async function staticSlugs(env, url) {
   const byUrl = {}, byTitle = {};
   let stale = [], updated;
-  // 1) every archived story page (compact index written by each build), so live cards link to their permanent /story/ page
   try {
     const r = await env.ASSETS.fetch(new URL("/data/story-index.json", url));
     if (r.ok) {
@@ -169,64 +845,78 @@ async function staticSlugs(env, url) {
       for (const [u, s] of Object.entries(ix.u || {})) byUrl[u] = s;
       for (const [t, s] of Object.entries(ix.t || {})) byTitle[normTitle(t)] = s;
     }
-  } catch (e) {}
-  // 2) the current build's stories (also the fallback list if every live feed is down)
+  } catch (e) {
+  }
   try {
     const r = await env.ASSETS.fetch(new URL("/data/trends.json", url));
     if (r.ok) {
       const d = await r.json();
       updated = d.updated;
       const all = [].concat(d.breaking || [], d.home || [], ...(d.industries || []).map((i) => i.items || []));
-      for (const it of all) if (it.slug) { byUrl[it.url] = it.slug; byTitle[normTitle(it.title)] = it.slug; }
+      for (const it of all) if (it.slug) {
+        byUrl[it.url] = it.slug;
+        byTitle[normTitle(it.title)] = it.slug;
+      }
       stale = (d.breaking || []).filter((x) => !BANNED.test(x.source || "") && !/aljazeera/i.test(x.url || ""));
     }
-  } catch (e) {}
+  } catch (e) {
+  }
   return { byUrl, byTitle, stale, updated };
 }
-
-
-// Dec 19 2026: live Breaking News stories that do not have an archived /story/ page yet (published since the last 2-hourly
-// build) used to link their "Copy post" / "Post on X" drafts to /breaking-news/, so X showed the generic Breaking News card
-// and clicks landed on the category page. They now get their own /story/<slug>/ page, rendered on demand by this worker with the
-// story headline as og:title, until the next build publishes the permanent static page (same slug rules as build.py slugify).
 function slugify(title, maxlen = 70) {
   let t = String(title || "").normalize("NFKD").replace(/[^\x00-\x7F]/g, "").toLowerCase().replace(/&/g, " and ");
   t = t.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  if (t.length > maxlen) { const cut = t.slice(0, maxlen); const i = cut.lastIndexOf("-"); t = (i > 0 ? cut.slice(0, i) : "") || cut; }
+  if (t.length > maxlen) {
+    const cut = t.slice(0, maxlen);
+    const i = cut.lastIndexOf("-");
+    t = (i > 0 ? cut.slice(0, i) : "") || cut;
+  }
   return t || "story";
 }
-const liveKey = (slug) => new Request(`${SITE}/__live-story/${encodeURIComponent(slug)}`, { method: "GET" });
-const LIVE_KEEP_S = 3 * 86400;   // remember live stories for 3 days so shared links keep working after they leave the 12h live feed
+var liveKey = (slug) => new Request(`${SITE}/__live-story/${encodeURIComponent(slug)}`, { method: "GET" });
+var LIVE_KEEP_S = 3 * 86400;
+var liveIndexKey = () => new Request(`${SITE}/__live-story-index`, { method: "GET" });
+var LIVE_INDEX_KEEP_S = 14 * 86400;
+async function readLiveIndex() {
+  try {
+    const hit = await caches.default.match(liveIndexKey());
+    if (hit) return await hit.json();
+  } catch (e) {
+  }
+  return {};
+}
 async function rememberLive(items) {
   const cache = caches.default;
-  await Promise.all(items.filter((x) => x.live_only).map(async (x) => {
+  const live = items.filter((x) => x.live_only);
+  await Promise.all(live.map(async (x) => {
     try {
       const k = liveKey(x.slug);
       if (await cache.match(k)) return;
-      await cache.put(k, new Response(JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published }),
-        { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${LIVE_KEEP_S}` } }));
-    } catch (e) {}
-  }));
-}
-const escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-async function publisherImage(articleUrl) {
-  // the publisher's own preview image, so the X card shows the story picture instead of the generic site card
-  try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 3500);
-    const r = await fetch(articleUrl, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "text/html" }, cf: { cacheTtl: 86400, cacheEverything: true } });
-    clearTimeout(timer);
-    if (!r.ok) return "";
-    const html = (await r.text()).slice(0, 300000);
-    for (const re of [/<meta[^>]+(?:property|name)=["']og:image(?::url)?["'][^>]*content=["']([^"']+)["']/i, /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["']og:image(?::url)?["']/i, /<meta[^>]+name=["']twitter:image(?::src)?["'][^>]*content=["']([^"']+)["']/i]) {
-      const m = html.match(re);
-      if (m) { const u = decodeEnt(m[1]).trim(); if (/^https:\/\//.test(u)) return u; }
+      await cache.put(k, new Response(
+        JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published }),
+        { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${LIVE_INDEX_KEEP_S}` } }
+      ));
+    } catch (e) {
     }
-  } catch (e) {}
-  return "";
+  }));
+  if (!live.length) return;
+  try {
+    const ix = await readLiveIndex();
+    const now = Date.now();
+    let changed = false;
+    for (const x of live) if (!ix[x.slug]) {
+      ix[x.slug] = { title: x.title, published: x.published || new Date(now).toISOString(), seen: now };
+      changed = true;
+    }
+    for (const [s, v] of Object.entries(ix)) if (now - (v.seen || 0) > LIVE_INDEX_KEEP_S * 1e3) {
+      delete ix[s];
+      changed = true;
+    }
+    if (changed) await cache.put(liveIndexKey(), new Response(JSON.stringify(ix), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${LIVE_INDEX_KEEP_S}` } }));
+  } catch (e) {
+  }
 }
-
+var escH = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function liveStoryHtml(st, img) {
   const url = `${SITE}/story/${st.slug}/`;
   const t = escH(st.title), src = escH(st.source || "a major news service");
@@ -237,7 +927,11 @@ function liveStoryHtml(st, img) {
   const when = st.published ? new Date(st.published) : null;
   const whenTxt = when && !isNaN(when) ? when.toUTCString().replace(/:\d\d GMT/, " UTC") : "";
   const art = escH(st.url);
-  const post = `\u{1F6A8} ${st.title}\n\n${also.length ? "Also reported by " + also.join(", ") + "." : "Reported by " + (st.source || "") + "."}\n\n${url}`;
+  const post = `\u{1F6A8} ${st.title}
+
+${also.length ? "Also reported by " + also.join(", ") + "." : "Reported by " + (st.source || "") + "."}
+
+${url}`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -245,7 +939,7 @@ function liveStoryHtml(st, img) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${t}</title>
 <meta name="description" content="${escH(st.title)}: ${desc}">
-<meta name="robots" content="noindex, follow">
+<meta name="robots" content="index, follow">
 <link rel="canonical" href="${url}">
 <meta property="og:title" content="${t}">
 <meta property="og:description" content="${desc}">
@@ -254,70 +948,77 @@ function liveStoryHtml(st, img) {
 <meta property="og:site_name" content="Viral Post Ideas">
 <meta name="twitter:title" content="${t}">
 <meta name="twitter:description" content="${desc}">
-<meta property="og:image" content="${escH(ogImg)}"><meta property="og:image:alt" content="${t}">
+<meta property="og:image" content="${escH(ogImg)}"><meta property="og:image:secure_url" content="${escH(ogImg)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${t}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escH(ogImg)}"><meta name="twitter:image:alt" content="${t}">
 <link rel="alternate" type="application/rss+xml" title="Viral Post Ideas: most viral stories" href="/feed.xml">
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-TM5RLLT8RM"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-TM5RLLT8RM');</script></head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-TM5RLLT8RM"><\/script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-TM5RLLT8RM');<\/script></head>
 <body>
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><span class="pulse"></span>Viral <b>Post Ideas</b></a>
-    <nav><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a></nav>
+    <nav><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">\u{1F4C8} Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a></nav>
   </div>
 </header>
 <section class="hero wrap">
-  <p class="muted"><a href="/">Viral Post Ideas</a> › <a href="/breaking-news/">🔴 Breaking News</a></p>
+  <p class="muted"><a href="/">Viral Post Ideas</a> \u203A <a href="/breaking-news/">\u{1F534} Breaking News</a></p>
   <h1>${t}</h1>
-  <div class="why"><b>About this story:</b> <b>${t}</b> was reported by ${src}${whenTxt ? " (" + escH(whenTxt) + ")" : ""}.${also.length ? " Also reported by " + escH(also.join(", ")) + "." : ""} <a href="${art}" rel="noopener nofollow" target="_blank">Read the original at ${src} ↗</a></div>
-  <div class="stats"><span class="bdg brk">🚨 Breaking</span><span>Source: <a href="${art}" rel="noopener nofollow" target="_blank">${src}</a></span>${whenTxt ? "<span>" + escH(whenTxt) + "</span>" : ""}</div>
-  <p><a class="btn" href="${art}" rel="noopener nofollow" target="_blank">Read the full story at ${src} ↗</a></p>
+  <div class="why"><b>About this story:</b> <b>${t}</b> was reported by ${src}${whenTxt ? " (" + escH(whenTxt) + ")" : ""}.${also.length ? " Also reported by " + escH(also.join(", ")) + "." : ""} <a href="${art}" rel="noopener nofollow" target="_blank">Read the original at ${src} \u2197</a></div>
+  <div class="stats"><span class="bdg brk">\u{1F6A8} Breaking</span><span>Source: <a href="${art}" rel="noopener nofollow" target="_blank">${src}</a></span>${whenTxt ? "<span>" + escH(whenTxt) + "</span>" : ""}</div>
+  <p><a class="btn" href="${art}" rel="noopener nofollow" target="_blank">Read the full story at ${src} \u2197</a></p>
   <h2>Ready-to-post draft for X</h2>
   <pre class="draft">${escH(post)}</pre>
-  <p><a href="https://x.com/intent/post?text=${encodeURIComponent(post)}" target="_blank" rel="noopener noreferrer">Post on X</a> · <a href="/breaking-news/">More breaking news →</a> · <a href="/">Today's trending stories →</a></p>
+  <p><a href="https://x.com/intent/post?text=${encodeURIComponent(post)}" target="_blank" rel="noopener noreferrer">Post on X</a> \xB7 <a href="/breaking-news/">More breaking news \u2192</a> \xB7 <a href="/">Today's trending stories \u2192</a></p>
 </section>
-<footer class="foot"><div class="wrap"><p><b>Viral Post Ideas</b> · <a href="/breaking-news/">Breaking News</a> · <a href="/archive/">Story archive</a> · <a href="/sources/">Sources</a></p></div></footer>
+<footer class="foot"><div class="wrap"><p><b>Viral Post Ideas</b> \xB7 <a href="/breaking-news/">Breaking News</a> \xB7 <a href="/archive/">Story archive</a> \xB7 <a href="/sources/">Sources</a></p></div></footer>
 </body>
 </html>
 `;
 }
-
 async function liveStoryPage(request, env, ctx, slug) {
   const asset = await env.ASSETS.fetch(request);
-  if (asset.status !== 404) return asset;          // permanent static story page (or redirect) wins
+  if (asset.status !== 404) return asset;
   if (request.method !== "GET" && request.method !== "HEAD") return asset;
   let st = null;
-  try { const hit = await caches.default.match(liveKey(slug)); if (hit) st = await hit.json(); } catch (e) {}
+  try {
+    const hit = await caches.default.match(liveKey(slug));
+    if (hit) st = await hit.json();
+  } catch (e) {
+  }
   if (!st) {
     try {
       const data = await buildBreaking(env, new URL(request.url));
       const found = (data.items || []).find((x) => x.slug === slug);
-      if (found && found.live_only) { st = found; ctx.waitUntil(rememberLive(data.items)); }
-    } catch (e) {}
+      if (found && found.live_only) {
+        st = found;
+        ctx.waitUntil(rememberLive(data.items));
+      }
+    } catch (e) {
+    }
   }
   if (!st) return asset;
-  const img = await publisherImage(st.url);
-  const html = liveStoryHtml(st, img);
+  const html = liveStoryHtml(st, `${SITE}/og/story/${encodeURIComponent(slug)}.png`);
   return new Response(request.method === "HEAD" ? null : html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Live-Story": "1" } });
 }
-
 async function buildBreaking(env, url) {
   const results = await Promise.all(FEEDS.map(pullFeed));
   const ok = results.filter((r) => r.ok).length;
   const now = Date.now();
   const { byUrl, byTitle, stale, updated } = await staticSlugs(env, url);
-  let all = [].concat(...results.map((r) => r.items)).filter((i) => i.t <= now + 5 * 60000 && now - i.t <= MAX_AGE_H * 3600000 && !SOFT.test(i.title));
+  let all = [].concat(...results.map((r) => r.items)).filter((i) => i.t <= now + 5 * 6e4 && now - i.t <= MAX_AGE_H * 36e5 && !SOFT.test(i.title));
   all.sort((a, b) => b.t - a.t);
-  // dedupe: same URL, or near-identical headline (also merges the same story reported by several services)
-  const seenUrl = new Set(), clusters = [];
+  const seenUrl = /* @__PURE__ */ new Set(), clusters = [];
   for (const it of all) {
     const key = it.url.replace(/[?#].*$/, "");
     if (seenUrl.has(key)) continue;
     seenUrl.add(key);
     const tk = toks(it.title);
-    const hit = clusters.find((c) => jac(c.tk, tk) >= 0.6 || (c.tk.size >= 4 && tk.size >= 4 && jac(c.tk, tk) >= 0.5 && c.it.source !== it.source && Math.abs(c.it.t - it.t) < 6 * 3600000));
-    if (hit) { if (hit.it.source !== it.source && !hit.it.also.includes(it.source)) hit.it.also.push(it.source); continue; }
+    const hit = clusters.find((c) => jac(c.tk, tk) >= 0.6 || c.tk.size >= 4 && tk.size >= 4 && jac(c.tk, tk) >= 0.5 && c.it.source !== it.source && Math.abs(c.it.t - it.t) < 6 * 36e5);
+    if (hit) {
+      if (hit.it.source !== it.source && !hit.it.also.includes(it.source)) hit.it.also.push(it.source);
+      continue;
+    }
     it.also = [];
     clusters.push({ it, tk });
   }
@@ -333,7 +1034,7 @@ async function buildBreaking(env, url) {
     const id = hash(it.url);
     let slug = byUrl[it.url] || byUrl[it.url.split("#")[0]] || byTitle[normTitle(it.title)];
     let liveOnly = false;
-    if (!slug) {   // not archived yet: give it its own /story/ page (served live by liveStoryPage) instead of the /breaking-news/ category page
+    if (!slug) {
       liveOnly = true;
       const base = slugify(it.title);
       slug = takenSlugs.has(base) ? `${base}-${id.slice(0, 4)}` : base;
@@ -341,37 +1042,290 @@ async function buildBreaking(env, url) {
       takenSlugs.add(slug);
     }
     const link = `${SITE}/story/${slug}/`;
-    return { id, title: it.title, source: it.source, also: it.also, url: it.url, published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 60000)), slug, link, drafts: drafts(it, link), ...(liveOnly ? { live_only: true } : {}) };
+    return { id, title: it.title, source: it.source, also: it.also, url: it.url, published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 6e4)), slug, link, drafts: drafts(it, link), ...liveOnly ? { live_only: true } : {} };
   });
-  // If the live pull came back empty (all feeds down), fall back to the last static build so the section is never blank.
   if (!out.length && stale.length) {
-    return { generated: new Date(now).toISOString(), live: false, feeds_ok: ok, feeds_total: FEEDS.length, refresh_seconds: TTL, site: SITE, note: "Live feeds unavailable; showing the last site build (" + (updated || "") + ").",
-      items: stale.slice(0, MAX_ITEMS).map((s) => { const link = `${SITE}/story/${s.slug}/`; const it = { title: s.title, source: (s.source || "").split(" · ")[0], also: [] };
-        return { id: s.id, title: s.title, source: it.source, also: [], url: s.url, published: null, age_min: null, slug: s.slug, link, drafts: drafts(it, link) }; }) };
+    return {
+      generated: new Date(now).toISOString(),
+      live: false,
+      feeds_ok: ok,
+      feeds_total: FEEDS.length,
+      refresh_seconds: TTL,
+      site: SITE,
+      note: "Live feeds unavailable; showing the last site build (" + (updated || "") + ").",
+      items: stale.slice(0, MAX_ITEMS).map((s) => {
+        const link = `${SITE}/story/${s.slug}/`;
+        const it = { title: s.title, source: (s.source || "").split(" \xB7 ")[0], also: [] };
+        return { id: s.id, title: s.title, source: it.source, also: [], url: s.url, published: null, age_min: null, slug: s.slug, link, drafts: drafts(it, link) };
+      })
+    };
   }
   return { generated: new Date(now).toISOString(), live: true, feeds_ok: ok, feeds_total: FEEDS.length, refresh_seconds: TTL, site: SITE, count: out.length, items: out };
 }
-
 async function breakingApi(request, env, ctx) {
   const url = new URL(request.url);
   const cacheKey = new Request(url.origin + "/api/breaking-news", { method: "GET" });
   const cache = caches.default;
   const hit = await cache.match(cacheKey);
   const heads = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": `public, max-age=${TTL}, s-maxage=${TTL}, stale-while-revalidate=60`, "Access-Control-Allow-Origin": "*", "X-Robots-Tag": "noindex" };
-  if (hit) { const r = new Response(hit.body, hit); r.headers.set("X-Breaking-Cache", "HIT"); return r; }
+  if (hit) {
+    const r = new Response(hit.body, hit);
+    r.headers.set("X-Breaking-Cache", "HIT");
+    return r;
+  }
   const data = await buildBreaking(env, url);
   const body = JSON.stringify(data);
   const resp = new Response(request.method === "HEAD" ? null : body, { headers: { ...heads, "X-Breaking-Cache": "MISS" } });
-  // only cache a genuine live pull (a fallback answer is retried on the next request)
   if (data.live && data.items.length) ctx.waitUntil(Promise.all([cache.put(cacheKey, new Response(body, { headers: heads })), rememberLive(data.items)]));
   else resp.headers.set("Cache-Control", "public, max-age=30, s-maxage=30");
   return resp;
 }
-
-export default {
+async function findLiveStory(env, url, ctx, slug) {
+  let st = null;
+  try {
+    const hit = await caches.default.match(liveKey(slug));
+    if (hit) st = await hit.json();
+  } catch (e) {
+  }
+  if (!st) {
+    try {
+      const data = await buildBreaking(env, url);
+      const found = (data.items || []).find((x) => x.slug === slug);
+      if (found && found.live_only) {
+        st = found;
+        if (ctx) ctx.waitUntil(rememberLive(data.items));
+      }
+    } catch (e) {
+    }
+  }
+  return st;
+}
+async function liveOgImage(request, env, ctx, slug) {
+  const asset = await env.ASSETS.fetch(request);
+  if (asset.status !== 404) return asset;
+  const url = new URL(request.url);
+  const cache = caches.default;
+  const ck = new Request(SITE + "/og/story/" + encodeURIComponent(slug) + ".png", { method: "GET" });
+  try {
+    const hit = await cache.match(ck);
+    if (hit) return request.method === "HEAD" ? new Response(null, hit) : hit;
+  } catch (e) {
+  }
+  const st = await findLiveStory(env, url, ctx, slug);
+  if (!st) return asset;
+  let png;
+  try {
+    png = await renderOgCard(env, url, st.title, st.source);
+  } catch (e) {
+    return env.ASSETS.fetch(new URL("/og-default.png", url));
+  }
+  const resp = new Response(png, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400", "X-Live-Story-Card": "1" } });
+  if (ctx) ctx.waitUntil(cache.put(ck, resp.clone()).catch(() => {
+  }));
+  return request.method === "HEAD" ? new Response(null, resp) : resp;
+}
+async function liveSitemapStories(env, url, ctx) {
+  const out = /* @__PURE__ */ new Map();
+  const ix = await readLiveIndex();
+  for (const [slug, v] of Object.entries(ix)) out.set(slug, { title: v.title, published: v.published });
+  try {
+    const data = await buildBreaking(env, url);
+    const liveOnly = (data.items || []).filter((x) => x.live_only);
+    for (const x of liveOnly) out.set(x.slug, { title: x.title, published: x.published });
+    if (ctx && liveOnly.length) ctx.waitUntil(rememberLive(data.items));
+  } catch (e) {
+  }
+  const res = [];
+  for (const [slug, v] of out) {
+    try {
+      const a = await env.ASSETS.fetch(new URL("/story/" + slug + "/", url), { method: "HEAD" });
+      if (a.status !== 404) continue;
+    } catch (e) {
+    }
+    res.push({ slug, ...v });
+  }
+  return res;
+}
+async function sitemapWithLive(request, env, ctx, news) {
+  const asset = await env.ASSETS.fetch(request);
+  if (!asset.ok) return asset;
+  const url = new URL(request.url);
+  let xml = await asset.text();
+  try {
+    const stories = await liveSitemapStories(env, url, ctx);
+    const add = [];
+    for (const s of stories) {
+      const loc = SITE + "/story/" + s.slug + "/";
+      if (xml.includes("<loc>" + loc + "</loc>")) continue;
+      const d = s.published && !isNaN(new Date(s.published)) ? new Date(s.published) : /* @__PURE__ */ new Date();
+      if (news) {
+        if (Date.now() - d.getTime() > 48 * 36e5) continue;
+        add.push("<url><loc>" + loc + "</loc><news:news><news:publication><news:name>Viral Post Ideas</news:name><news:language>en</news:language></news:publication><news:publication_date>" + d.toISOString().slice(0, 10) + "</news:publication_date><news:title>" + escH(s.title) + "</news:title></news:news></url>");
+      } else {
+        add.push("<url><loc>" + loc + "</loc><lastmod>" + d.toISOString().slice(0, 10) + "</lastmod></url>");
+      }
+    }
+    if (add.length && xml.includes("</urlset>")) xml = xml.replace("</urlset>", add.join("") + "</urlset>");
+  } catch (e) {
+  }
+  const hd = new Headers(asset.headers);
+  hd.delete("content-length");
+  hd.delete("etag");
+  hd.set("Cache-Control", "public, max-age=300");
+  return new Response(request.method === "HEAD" ? null : xml, { status: 200, headers: hd });
+}
+var POLITICAL_WORDS = [
+  "politic\\w*",
+  "president\\w*",
+  "white house",
+  "congress\\w*",
+  "congressional",
+  "senate",
+  "senators?",
+  "house (?:gop|democrats?|republicans?|speaker|committee|passes|votes?|approves|approved)",
+  "gop",
+  "democrats?",
+  "democratic",
+  "republicans?",
+  "bipartisan",
+  "lawmakers?",
+  "elections?",
+  "voters?",
+  "voting",
+  "ballots?",
+  "campaigns?",
+  "trump\\w*",
+  "biden",
+  "harris",
+  "vance",
+  "obama",
+  "pelosi",
+  "schumer",
+  "jeffries",
+  "mcconnell",
+  "newsom",
+  "desantis",
+  "mamdani",
+  "aoc",
+  "ocasio-cortez",
+  "rfk",
+  "musk",
+  "doge",
+  "supreme court",
+  "scotus",
+  "impeach\\w*",
+  "shutdown",
+  "filibuster",
+  "executive orders?",
+  "administration",
+  "tariffs?",
+  "sanctions?",
+  "nominees?",
+  "cabinet",
+  "governors?",
+  "mayors?",
+  "pardons?",
+  "epstein",
+  "speaker johnson",
+  "capitol",
+  "federal judge",
+  "immigration",
+  "ice agents?",
+  "deport\\w*",
+  "border",
+  "pentagon",
+  "defense bill",
+  "spy powers",
+  "fisa",
+  "ukraine",
+  "ukrainian",
+  "russia\\w*",
+  "putin",
+  "zelensk\\w*",
+  "israel\\w*",
+  "gaza",
+  "hamas",
+  "netanyahu",
+  "iran\\w*",
+  "hezbollah",
+  "nato",
+  "ceasefire",
+  "midterms?",
+  "left-wing",
+  "right-wing",
+  "liberals?",
+  "conservatives?",
+  "progressive\\w*",
+  "socialis\\w*",
+  "maga",
+  "antifa",
+  "abortion",
+  "jan\\.? 6",
+  "january 6",
+  "doj",
+  "fbi",
+  "attorney general",
+  "dhs",
+  "homeland security",
+  "state department",
+  "secretary of state",
+  "treasury secretary",
+  "fed chair",
+  "massie",
+  "lutnick",
+  "hegseth",
+  "kennedy",
+  "wars?",
+  "warfare",
+  "military",
+  "troops",
+  "missiles?",
+  "airstrikes?",
+  "strikes? on",
+  "drone strikes?",
+  "genocide",
+  "protests?",
+  "protesters?",
+  "coup",
+  "communist\\w*",
+  "parliament\\w*",
+  "prime minister",
+  "maduro",
+  "xi jinping",
+  "beijing",
+  "kremlin",
+  "regime"
+];
+var POLITICAL_RX = new RegExp("\\b(?:" + POLITICAL_WORDS.join("|") + ")\\b", "i");
+var POLITICAL_SOURCES = /politico|realclearpolitics|washington examiner|daily signal|redstate|daily caller|townhall|breitbart|newsmax|roll call|daily wire|raw story/i;
+function isPolitical(it) {
+  const t = String(it.title || "");
+  if (POLITICAL_RX.test(t)) return true;
+  if (POLITICAL_SOURCES.test(it.source || "")) return true;
+  return false;
+}
+async function autopostFeed(request, env, ctx) {
+  const url = new URL(request.url);
+  const data = await buildBreaking(env, url);
+  const items = (data.items || []).map((x) => ({ ...x, political: isPolitical(x) }));
+  const wantAll = url.searchParams.get("all") === "1";
+  const out = {
+    generated: data.generated,
+    site: SITE,
+    rule: "Automatic posts of viralpostideas.com stories to X @DanielVahab must never include political stories (Daniel, Dec 14 2026). This list excludes political stories; add ?all=1 to see every story with a political flag.",
+    excluded_political: items.filter((x) => x.political).map((x) => ({ title: x.title, source: x.source, link: x.link })),
+    items: items.filter((x) => wantAll || !x.political).map((x) => ({ title: x.title, source: x.source, slug: x.slug, link: x.link, published: x.published, political: x.political, drafts: x.drafts }))
+  };
+  return new Response(request.method === "HEAD" ? null : JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex", "Access-Control-Allow-Origin": "*" } });
+}
+var worker_entry_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/breaking-news" && (request.method === "GET" || request.method === "HEAD")) return breakingApi(request, env, ctx);
+    const og = url.pathname.match(/^\/og\/story\/([a-z0-9-]+)\.png$/);
+    if (og && (request.method === "GET" || request.method === "HEAD")) return liveOgImage(request, env, ctx, og[1]);
+    if ((url.pathname === "/sitemap.xml" || url.pathname === "/news-sitemap.xml") && (request.method === "GET" || request.method === "HEAD")) return sitemapWithLive(request, env, ctx, url.pathname === "/news-sitemap.xml");
+    if (url.pathname === "/api/autopost-stories" && (request.method === "GET" || request.method === "HEAD")) return autopostFeed(request, env, ctx);
     const sm = url.pathname.match(/^\/story\/([a-z0-9-]+)\/?$/);
     if (sm && (request.method === "GET" || request.method === "HEAD")) return liveStoryPage(request, env, ctx, sm[1]);
     if (url.pathname === "/" && (request.method === "GET" || request.method === "HEAD")) {
@@ -388,5 +1342,8 @@ export default {
       }
     }
     return env.ASSETS.fetch(request);
-  },
+  }
+};
+export {
+  worker_entry_default as default
 };

@@ -1786,7 +1786,7 @@ def render(data, archive=None):
                 _idx["t"].setdefault(st["title"].lower().strip(), st["slug"])
     json.dump(_idx, open("dist/data/story-index.json", "w"), separators=(",", ":"), ensure_ascii=False)
     shutil.copy("worker/_worker.js", "dist/_worker.js")
-    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*"],"exclude":[]}\n')
+    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml"],"exclude":[]}\n')
     persist_out = {}
     for st in story_meta:
         persist_out[st["slug"]] = st
