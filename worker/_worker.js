@@ -1244,6 +1244,16 @@ async function ttCount(kv) {
   const n = parseInt(v || "0", 10);
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
+
+function ttreadCookie(request, name) {
+  const c = request.headers.get("Cookie") || "";
+  const m = c.match(new RegExp("(?:^|;\\s*)" + name + "=([A-Za-z0-9-]{8,80})"));
+  return m ? m[1] : "";
+}
+function ttnewVid() {
+  const a = new Uint8Array(16); crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 async function ttHandleGet(env) {
   const kv = env.TRY_TALLY_KV;
   if (!kv) return ttJson({ count: 0, error: "unavailable" }, 503);
@@ -1254,18 +1264,27 @@ async function ttHandlePost(env, request) {
   if (!kv) return ttJson({ count: 0, error: "unavailable" }, 503);
   const ip = request.headers.get("CF-Connecting-IP") || "";
   const ua = request.headers.get("User-Agent") || "";
-  const h = await ttSha256("try-tally-v1|" + ip + "|" + ua);
-  const key = TT_PREFIX + "v:" + h;
+  const hIp = await ttSha256("try-tally-v1|" + ip + "|" + ua);
+  let vid = ttreadCookie(request, "tt_vid");
+  const setCookie = !vid;
+  if (!vid) vid = ttnewVid();
+  const hVid = await ttSha256("try-tally-cookie-v1|" + vid);
+  const kIp = TT_PREFIX + "v:" + hIp;
+  const kVid = TT_PREFIX + "c:" + hVid;
+  const [seenIp, seenVid] = await Promise.all([kv.get(kIp), kv.get(kVid)]);
   let added = false;
-  if ((await kv.get(key)) === null) {
-    await kv.put(key, String(Date.now()));
+  let n = await ttCount(kv);
+  if (seenIp === null && seenVid === null) {
     added = true;
-    // Bump the stored count for this new unique visitor.
-    const n = (await ttCount(kv)) + 1;
+    n = n + 1;
     await kv.put(TT_PREFIX + "count", String(n));
-    return ttJson({ count: n, added });
   }
-  return ttJson({ count: await ttCount(kv), added });
+  const stamp = String(Date.now());
+  if (seenIp === null) await kv.put(kIp, stamp);
+  if (seenVid === null) await kv.put(kVid, stamp);
+  const res = ttJson({ count: n, added });
+  if (setCookie) res.headers.append("Set-Cookie", "tt_vid=" + vid + "; Path=/; Max-Age=31536000; SameSite=Lax; Secure");
+  return res;
 }
 async function ttGet(env) { try { return await ttHandleGet(env); } catch (e) { return ttJson({ count: 0, error: "unavailable" }, 503); } }
 async function ttPost(env, request) { try { return await ttHandlePost(env, request); } catch (e) { return ttJson({ count: 0, error: "unavailable" }, 503); } }
