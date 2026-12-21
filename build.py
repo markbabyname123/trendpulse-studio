@@ -1622,7 +1622,7 @@ def render(data, archive=None):
                  f'  <p>Live breakout searches, traffic spikes, trending debates and market moves from {nsrc} free public sources, sorted into {len(data["industries"])} industries and scored for viral potential. '
                  f'Pick a story and get Twitter/X, Facebook, and LinkedIn posts, hot takes, threads, polls, and newsletter blurbs written for you.</p>\n'
                  f'  <div class="stats"><span><b id="statStories">{len(allitems)}</b> stories</span><span><b>{len(data["industries"])}</b> industries</span><span><b>{nsrc}</b> live sources</span><span>Trend scores refreshed {esc(upd_txt)}</span><span>Breaking news refreshes every 5 min</span></div>\n'
-                 f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n</section>')
+                 f'  <p class="movers-link"><a class="x" href="/biggest-movers/">📈 Today\'s Biggest Movers: rank climbers, new breakouts, attention surges →</a></p>\n  <p class="try-tally" data-loading="1" aria-live="polite">0 people have tried this tool</p>\n</section>')
     _top10 = [x for x in (data.get("home") or top) if x.get("slug")][:10]
     home = {"{{TITLE}}": esc(HOME_TITLE), "{{PICKED}}": pick_html(_top10[0]) if _top10 else "Pick any story to generate posts.",
             "{{DESC}}": esc(HOME_DESC),

@@ -1230,6 +1230,52 @@ async function autopostFeed(request, env, ctx) {
   };
   return new Response(request.method === "HEAD" ? null : JSON.stringify(out), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex", "Access-Control-Allow-Origin": "*" } });
 }
+// ---- Try tally (added Dec 21 2026): unique people who tried the tool, stored in KV TRY_TALLY_KV ----
+// Live "people who tried this tool" tally (Workers KV). Counts each visitor once (SHA-256 of IP + User-Agent).
+const TT_PREFIX = "vpi:";
+const TT_JSON_HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
+function ttJson(obj, status = 200) { return new Response(JSON.stringify(obj), { status, headers: TT_JSON_HEADERS }); }
+async function ttSha256(s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function ttCount(kv) {
+  const v = await kv.get(TT_PREFIX + "count");
+  const n = parseInt(v || "0", 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+async function ttHandleGet(env) {
+  const kv = env.TRY_TALLY_KV;
+  if (!kv) return ttJson({ count: 0, error: "unavailable" }, 503);
+  return ttJson({ count: await ttCount(kv) });
+}
+async function ttHandlePost(env, request) {
+  const kv = env.TRY_TALLY_KV;
+  if (!kv) return ttJson({ count: 0, error: "unavailable" }, 503);
+  const ip = request.headers.get("CF-Connecting-IP") || "";
+  const ua = request.headers.get("User-Agent") || "";
+  const h = await ttSha256("try-tally-v1|" + ip + "|" + ua);
+  const key = TT_PREFIX + "v:" + h;
+  let added = false;
+  if ((await kv.get(key)) === null) {
+    await kv.put(key, String(Date.now()));
+    added = true;
+    // Bump the stored count for this new unique visitor.
+    const n = (await ttCount(kv)) + 1;
+    await kv.put(TT_PREFIX + "count", String(n));
+    return ttJson({ count: n, added });
+  }
+  return ttJson({ count: await ttCount(kv), added });
+}
+async function ttGet(env) { try { return await ttHandleGet(env); } catch (e) { return ttJson({ count: 0, error: "unavailable" }, 503); } }
+async function ttPost(env, request) { try { return await ttHandlePost(env, request); } catch (e) { return ttJson({ count: 0, error: "unavailable" }, 503); } }
+function ttOther() { return ttJson({ error: "method_not_allowed" }, 405); }
+async function tryTallyRoute(request, env) {
+  if (request.method === "GET" || request.method === "HEAD") return ttGet(env);
+  if (request.method === "POST") return ttPost(env, request);
+  return ttOther();
+}
+
 var worker_entry_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -1253,6 +1299,7 @@ var worker_entry_default = {
         if (r.ok) return Response.redirect(`${url.origin}/industry/${ind}/`, 301);
       }
     }
+    if (url.pathname === "/api/try-tally" || url.pathname === "/api/try-tally/") return tryTallyRoute(request, env);
     return env.ASSETS.fetch(request);
   }
 };
