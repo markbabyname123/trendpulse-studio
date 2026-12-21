@@ -252,3 +252,21 @@
     }).catch(() => {});
   }
 })();
+
+/* Account plan badge in the site header (only for signed-in browsers; no request otherwise). */
+(function () {
+  var t = ''; try { t = localStorage.getItem('vpi_token') || ''; } catch (e) {}
+  if (!t) return;
+  var nav = document.querySelector('header.top nav') || document.querySelector('header nav');
+  if (!nav) return;
+  fetch('https://viralpostideas-api.daniel-c52.workers.dev/api/me', { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var pi = d && d.user && d.user.plan_info; if (!pi || !pi.active) return;
+      var a = document.createElement('a');
+      a.href = '/account/'; a.id = 'plan-badge';
+      a.textContent = pi.lifetime ? ((pi.source === 'appsumo' ? 'AppSumo Lifetime Plan' : 'Lifetime Plan') + ' — Active') : 'Pro Monthly — Active';
+      a.style.cssText = 'display:inline-block;background:#047857;color:#fff;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;text-decoration:none;white-space:nowrap';
+      nav.appendChild(a);
+    }).catch(function () {});
+})();

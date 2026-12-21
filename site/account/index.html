@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your Account &amp; Plan | Viral Post Ideas</title>
+<meta name="description" content="Your Viral Post Ideas account and plan status.">
+<link rel="canonical" href="https://viralpostideas.com/account/"><style>body{font:16px/1.6 system-ui,-apple-system,sans-serif;max-width:980px;margin:0 auto;padding:24px;color:#0f172a;background:#f8fafc}
+a{color:#0f766e}h1{font:700 30px/1.2 Georgia,serif;margin:12px 0 8px}
+.nav{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding-bottom:14px;border-bottom:1px solid #e2e8f0;margin-bottom:20px}
+.nav a{text-decoration:none;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:22px 0}
+.card{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.card.feat{border:2px solid #0f766e;box-shadow:0 8px 24px rgba(15,118,110,.12)}
+.badge{display:inline-block;align-self:flex-start;background:#0f766e;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;text-transform:uppercase}
+.price{font-size:32px;font-weight:800;line-height:1.1}.price span{font-size:15px;font-weight:500;color:#64748b}
+ul{margin:0;padding-left:18px;flex:1;display:flex;flex-direction:column;gap:6px}
+.btn{display:inline-block;text-align:center;background:#0f766e;color:#fff;text-decoration:none;font-weight:600;padding:10px 16px;border-radius:8px;border:0;cursor:pointer;font-size:15px}
+.btn.ghost{background:#fff;color:#0f766e;border:1px solid #0f766e}
+.btn.small{padding:6px 11px;font-size:13px}
+.box{max-width:540px;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:24px;margin:18px 0}
+.panel{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:20px;margin:18px 0}
+label{display:block;font-weight:600;margin-top:10px}
+input,select,textarea{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px;margin-top:4px;font-family:inherit}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button[aria-pressed="true"]{background:#0f766e;color:#fff}
+.err{color:#b91c1c;font-weight:600}.ok{background:#ecfdf5;border:1px solid #10b981;border-radius:10px;padding:18px;margin-top:14px}
+.mu{color:#64748b;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;font-size:14px}th{background:#f1f5f9}
+.plan-badge{display:inline-block;background:#047857;color:#fff!important;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;text-decoration:none;letter-spacing:.2px}
+.plan-badge[hidden]{display:none}
+.planbox{background:#ecfdf5;border:2px solid #047857;border-radius:12px;padding:20px 22px;margin:18px 0}
+.planbox h2{margin:6px 0 8px;font-size:22px}
+.planbox dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0}
+.planbox dt{font-weight:700;color:#334155}.planbox dd{margin:0}
+.planbox .st-active{color:#047857;font-weight:800}
+</style><meta property="og:image" content="https://viralpostideas.com/og-default.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex,nofollow">
+</head>
+<body><nav class="nav"><a href="/">Viral Post Ideas</a><a href="/breaking-news/">Breaking News</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro Workspace</a><a href="/redeem/">Redeem Code</a><a href="/account/" id="nav-account">Account</a><a href="/account/" id="plan-badge" class="plan-badge" hidden></a></nav>
+<h1>Your Account</h1>
+<div id="guest" class="box" hidden>
+  <h2>Sign in to see your plan</h2>
+  <form id="af"><label>Email<input id="ge" type="email" autocomplete="email" required></label><label>Password<input id="gp" type="password" autocomplete="current-password" minlength="8" required></label><p id="gerr" class="err" role="alert"></p><button class="btn" style="width:100%;margin-top:10px">Sign in</button></form>
+  <p class="mu" style="margin-top:12px">Have an AppSumo code? <a href="/redeem/">Redeem here</a> · <a href="/pricing/">View plans</a></p>
+</div>
+<div id="acct" hidden>
+  <section id="plan-status" class="planbox" hidden aria-live="polite">
+    <span class="plan-badge" id="ps-badge">AppSumo Lifetime Plan — Active</span>
+    <h2 id="ps-title">Plan &amp; Billing</h2>
+    <dl>
+      <dt>Account</dt><dd id="ps-email"></dd>
+      <dt>Plan</dt><dd id="ps-plan"></dd>
+      <dt>Access</dt><dd id="ps-access"></dd>
+      <dt>Status</dt><dd id="ps-status" class="st-active"></dd>
+      <dt id="ps-code-l">Redeemed code</dt><dd id="ps-code"></dd>
+      <dt id="ps-date-l">Activated on</dt><dd id="ps-date"></dd>
+      <dt>Unlocked features</dt><dd id="ps-feat"></dd>
+    </dl>
+    <p class="row"><a class="btn" href="/pro/">Open Pro Workspace</a><a class="btn ghost" href="/redeem/">Redeem a code</a></p>
+  </section>
+  <p class="row"><button type="button" class="btn small ghost" id="logout">Log out</button></p>
+</div>
+<script>
+(function(){
+  var API='https://viralpostideas-api.daniel-c52.workers.dev', $=function(i){return document.getElementById(i);};
+  function tok(){return localStorage.getItem('vpi_token')||'';}
+  async function boot(){
+    var u = window.VPIPlan ? await window.VPIPlan.refresh() : null;
+    if(!u && tok()){ try{ var r=await fetch(API+'/api/me',{headers:{Authorization:'Bearer '+tok()}}); var d=await r.json(); u=d.user; }catch(x){} }
+    $('guest').hidden=!!u; $('acct').hidden=!u;
+  }
+  $('af').onsubmit=async function(e){
+    e.preventDefault(); $('gerr').textContent='';
+    try{
+      var r=await fetch(API+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('ge').value,password:$('gp').value})});
+      var d=await r.json().catch(function(){return {};});
+      if(!r.ok||!d.token){$('gerr').textContent=d.error||'Could not sign in.';return;}
+      localStorage.setItem('vpi_token',d.token); boot();
+    }catch(x){$('gerr').textContent='Network error.';}
+  };
+  $('logout').onclick=function(){localStorage.removeItem('vpi_token');location.reload();};
+  window.addEventListener('load', boot);
+})();
+<\/script>
+<script src="/plan-status.js"><\/script>
+</body></html>

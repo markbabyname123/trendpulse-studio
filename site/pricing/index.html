@@ -21,10 +21,32 @@ input,select,textarea{width:100%;box-sizing:border-box;padding:9px 12px;border:1
 .tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button[aria-pressed="true"]{background:#0f766e;color:#fff}
 .err{color:#b91c1c;font-weight:600}.ok{background:#ecfdf5;border:1px solid #10b981;border-radius:10px;padding:18px;margin-top:14px}
 .mu{color:#64748b;font-size:14px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;font-size:14px}th{background:#f1f5f9}</style><meta property="og:image" content="https://viralpostideas.com/og-default.png">
+table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;font-size:14px}th{background:#f1f5f9}
+.plan-badge{display:inline-block;background:#047857;color:#fff!important;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;text-decoration:none;letter-spacing:.2px}
+.plan-badge[hidden]{display:none}
+.planbox{background:#ecfdf5;border:2px solid #047857;border-radius:12px;padding:20px 22px;margin:18px 0}
+.planbox h2{margin:6px 0 8px;font-size:22px}
+.planbox dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0}
+.planbox dt{font-weight:700;color:#334155}.planbox dd{margin:0}
+.planbox .st-active{color:#047857;font-weight:800}
+</style><meta property="og:image" content="https://viralpostideas.com/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
-</head><body><nav class="nav"><a href="/">Viral Post Ideas</a><a href="/breaking-news/">Breaking News</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro Workspace</a><a href="/redeem/">Redeem Code</a></nav>
+</head><body><nav class="nav"><a href="/">Viral Post Ideas</a><a href="/breaking-news/">Breaking News</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro Workspace</a><a href="/redeem/">Redeem Code</a><a href="/account/" id="nav-account">Account</a><a href="/account/" id="plan-badge" class="plan-badge" hidden></a></nav>
 <h1>Viral Post Ideas Pricing</h1>
+<section id="plan-status" class="planbox" hidden aria-live="polite">
+  <span class="plan-badge" id="ps-badge">AppSumo Lifetime Plan — Active</span>
+  <h2 id="ps-title">Plan &amp; Billing</h2>
+  <dl>
+    <dt>Account</dt><dd id="ps-email"></dd>
+    <dt>Plan</dt><dd id="ps-plan"></dd>
+    <dt>Access</dt><dd id="ps-access"></dd>
+    <dt>Status</dt><dd id="ps-status" class="st-active"></dd>
+    <dt id="ps-code-l">Redeemed code</dt><dd id="ps-code"></dd>
+    <dt id="ps-date-l">Activated on</dt><dd id="ps-date"></dd>
+    <dt>Unlocked features</dt><dd id="ps-feat"></dd>
+  </dl>
+  <p class="row"><a class="btn" href="/pro/">Open Pro Workspace</a><a class="btn ghost" href="/account/">View Account</a></p>
+</section>
 <p class="mu">Browse viral stories across 22 industries free. Upgrade to Pro for saved brand voices, custom post templates, keyword trend alerts, and a cloud content calendar.</p>
 <div class="grid">
   <div class="card">
@@ -45,4 +67,5 @@ table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid
   </div>
 </div>
 <p>Have an AppSumo or partner lifetime code? <a href="/redeem/"><strong>Redeem your code here (no credit card required) &rarr;</strong></a></p>
+<script src="/plan-status.js"></script>
 </body></html>
