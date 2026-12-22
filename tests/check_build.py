@@ -182,7 +182,7 @@ check(open("dist/og-default.png", "rb").read(8) == b"\x89PNG\r\n\x1a\n" and 'og-
 _app = open("dist/app.js").read()
 check('const SITE = "https://viralpostideas.com"' in _app and 'SITE + (st && st.slug ? storyUrl(st) : "/")' in _app, "share links (Facebook/LinkedIn/X/Copy) use https://viralpostideas.com/story/<slug>/")
 
-check("linkedin.com/feed/?shareActive=true&text=" in open("dist/app.js").read() and "sharing/share-offsite" not in open("dist/app.js").read(), "LinkedIn share opens the composer with the draft text prefilled")
+check("linkedin.com/feed/?shareActive=true&text=" in open("dist/app.js").read() and 'LI_MOBILE ? "https://www.linkedin.com/sharing/share-offsite/?url="' in open("dist/app.js").read(), "LinkedIn share: desktop composer with draft text prefilled, mobile uses share-offsite")
 
 # persistent SEO archive: every archived story keeps its page + PNG, is crawlable via /archive/, and is in the sitemap
 import json as _j, os as _o, glob as _g

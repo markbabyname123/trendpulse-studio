@@ -116,12 +116,17 @@
   }
   // LinkedIn: open the feed composer with the full draft text prefilled (share-offsite only accepted a bare URL).
   // The viralpostideas.com/story/<slug>/ link inside the text gives LinkedIn the story's OG headline + preview card.
-  const LI_URL = (u, t) => "https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(t || u);
+  // Mobile (iOS Chrome/Safari, Android): the feed composer URL often fails to open, so use LinkedIn's official share-offsite URL (the draft is copied to the clipboard on tap).
+  const LI_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const LI_URL = (u, t) => LI_MOBILE ? "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(u) : "https://www.linkedin.com/feed/?shareActive=true&text=" + encodeURIComponent(t || u);
   // Facebook: sharer.php takes the link in u (quote is passed along but Facebook may ignore it, hence the clipboard copy on click).
   const FB_URL = (u, t) => "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(u) + "&quote=" + encodeURIComponent(t);
-  const withCopy = (a, msg) => { if (!a) return; a.addEventListener("click", async () => {
-    const ta = a.closest(".draft, .saved").querySelector("textarea, pre");
-    try { await navigator.clipboard.writeText(ta.value !== undefined ? ta.value : ta.textContent); } catch (x) { try { const r = document.createRange(); r.selectNodeContents(ta); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand("copy"); } catch (y) {} }
+  // Not async and no await/selection changes: on iOS Chrome/Safari a blocking clipboard await or range selection can stop the <a target="_blank"> from opening.
+  const withCopy = (a, msg) => { if (!a) return; a.addEventListener("click", () => {
+    const box = a.closest(".draft, .saved"); const ta = box && box.querySelector("textarea, pre");
+    const txt = ta ? (ta.value !== undefined ? ta.value : ta.textContent) : "";
+    if (navigator.clipboard && navigator.clipboard.writeText) { try { navigator.clipboard.writeText(txt).catch(() => {}); } catch (x) {} }
+    else { try { const h = document.createElement("textarea"); h.value = txt; h.setAttribute("readonly", ""); h.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0"; document.body.appendChild(h); h.select(); document.execCommand("copy"); h.remove(); } catch (y) {} }
     const old = a.dataset.label || (a.dataset.label = a.textContent); a.textContent = msg;
     clearTimeout(a._t); a._t = setTimeout(() => a.textContent = old, 3500);
   }); };
