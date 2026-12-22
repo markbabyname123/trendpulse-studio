@@ -91,7 +91,8 @@ button.ghost{background:transparent;color:var(--text);border-color:var(--line)}.
 .otd-list li{display:block}.otd .yr{color:#fbbf24;margin-right:6px}.hooks{margin:8px 0 4px;display:grid;gap:6px}.hook{display:flex;gap:8px;align-items:flex-start;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#0f1730}.hook span{flex:1}
 .story-share{margin:10px 0 4px}.story-share .actions{margin-top:6px}.chan-label{margin-top:12px}.chan-label .muted{font-weight:400;text-transform:none;letter-spacing:0}
 .card-share{display:flex;gap:6px;flex-wrap:wrap;margin-left:52px}.card-share .x{padding:3px 10px;font-size:12px}
-@media(max-width:700px){.top-in{flex-wrap:wrap;height:auto;min-height:52px;padding:8px 0;gap:6px 12px}.top-in nav{flex-wrap:wrap;justify-content:flex-end}.brand{white-space:nowrap}}
+@media(max-width:1100px){.top-in{flex-wrap:wrap;height:auto;min-height:52px;padding:8px 0;gap:6px 12px}.top-in nav{flex-wrap:wrap;justify-content:flex-end}.brand{white-space:nowrap}}
+.top-in nav{flex-wrap:wrap}.top-in nav a{white-space:nowrap}
 /* ---- simplified story panel ---- */
 .picked .pk-title{display:block;font-size:17px;line-height:1.3;margin:2px 0 4px}
 .picked .pk-meta{display:block;font-size:13px;color:var(--muted)}
