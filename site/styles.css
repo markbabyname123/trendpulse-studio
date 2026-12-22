@@ -150,3 +150,10 @@ pre.draft{white-space:pre-wrap;word-break:break-word;margin:6px 0;padding:8px 10
 .timeline li{margin:4px 0}
 
 .src-list{columns:3 220px;padding-left:18px;margin:6px 0 14px}.src-list li{break-inside:avoid;margin:2px 0}
+
+/* ---- AppSumo QA: standout Pricing + Redeem Code buttons in the top header ---- */
+.top nav a.nav-price{color:#67e8f9;border:2px solid #22d3ee;border-radius:999px;padding:4px 14px;font-weight:800;text-decoration:none;white-space:nowrap;line-height:1.3;background:rgba(34,211,238,.10)}
+.top nav a.nav-price:hover{background:rgba(34,211,238,.22);color:#a5f3fc}
+.top nav a.nav-redeem{color:#042f2e;background:#fbbf24;border:2px solid #fcd34d;border-radius:999px;padding:4px 14px;font-weight:800;text-decoration:none;white-space:nowrap;line-height:1.3;box-shadow:0 0 0 3px rgba(251,191,36,.22)}
+.top nav a.nav-redeem:hover{background:#fcd34d;color:#042f2e}
+@media(max-width:480px){.top nav a.nav-price,.top nav a.nav-redeem{padding:3px 11px;font-size:13px}}

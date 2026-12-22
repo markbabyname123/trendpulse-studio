@@ -1210,7 +1210,7 @@ HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a hr
           '<a href="/trending-topics-today/">Trending Topics Today</a><a href="/what-to-post-on-linkedin-today/">What to Post on LinkedIn Today</a><a href="/trending-on-x-today/">Trending on X Today</a>'
           '<a href="/ideas/">Post Ideas by Platform</a><a href="/trending/">Why Is It Trending?</a><a href="/reports/">Weekly Reports</a><a href="/methodology/">Methodology</a><a href="/embed/">Embed the Widget</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
-TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a href="/pricing/">Pricing</a><a href="/pro/">Pro</a><a href="/redeem/">Redeem Code</a><a href="/account/">Account</a>'
+TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a class="nav-price" href="/pricing/">Pricing</a><a href="/pro/">Pro</a><a class="nav-redeem" href="/redeem/">Redeem Code</a><a href="/account/">Account</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'

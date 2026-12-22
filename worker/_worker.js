@@ -958,7 +958,7 @@ ${url}`;
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href="/"><span class="pulse"></span>Viral <b>Post Ideas</b></a>
-    <nav><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">\u{1F4C8} Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a href="/pricing/">Pricing</a><a href="/redeem/">Redeem Code</a></nav>
+    <nav><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">\u{1F4C8} Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a class="nav-price" href="/pricing/">Pricing</a><a class="nav-redeem" href="/redeem/">Redeem Code</a></nav>
   </div>
 </header>
 <section class="hero wrap">
