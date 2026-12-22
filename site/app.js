@@ -139,7 +139,7 @@
     facebook: ["Share on Facebook", "fb", (u, t) => FB_URL(u, t)],
     tiktok: ["TikTok upload", "tt", () => "https://www.tiktok.com/upload"],
     youtube: ["YouTube upload", "yt", () => "https://www.youtube.com/upload"],
-    email: ["Open in email", "em", (u, t) => "mailto:?subject=" + enc((t.split("\n")[0] || "").slice(0, 120)) + "&body=" + enc(t + (u ? "\n\n" + u : ""))],
+    email: ["Open in email", "em", (u, t) => "mailto:?subject=" + enc((t.split("\n")[0] || "").slice(0, 120)) + "&body=" + enc(t + (u && !t.includes(u) ? "\n\n" + u : ""))],
   };
   // 1-2 relevant share links per format
   const CH_PL = { x: ["x"], contrarian: ["x"], poll: ["x"], hooks: ["x"],

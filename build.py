@@ -1258,6 +1258,29 @@ HUB_TITLES = {"ai-tech": "Trending AI & Tech News Today & Post Ideas | Viral Pos
               "business-startups": "Trending Startup & Business News & LinkedIn Post Ideas"}
 
 
+LEGAL_EMAIL = "daniel@drvstaffing.com"
+LEGAL_LINKS = (f'<a href="/privacy/">Privacy Policy</a> \u00b7 <a href="/terms/">Terms of Service</a> \u00b7 '
+               f'<a href="/support/">Support</a> \u00b7 <a href="mailto:{LEGAL_EMAIL}">{LEGAL_EMAIL}</a>')
+
+def legal_footer_pass():
+    """AppSumo QA: every page footer links Privacy Policy, Terms of Service and Support (with the support email)."""
+    block = f'<p class="muted legal-links">{LEGAL_LINKS}</p>'
+    n = 0
+    for fp in glob.glob("dist/**/*.html", recursive=True):
+        s = open(fp).read()
+        if 'class="muted legal-links"' in s or 'class="legal-foot"' in s:
+            continue
+        if "</footer>" in s:
+            i = s.rfind("</footer>")
+            j = s.rfind("</div>", 0, i)
+            s = (s[:j] + block + s[j:i] + s[i:]) if j != -1 and "</div>" in s[max(0, i-4000):i] else s[:i] + block + s[i:]
+        elif "</body>" in s:
+            s = s.replace("</body>", f'<footer class="legal-foot" style="margin-top:36px;padding-top:14px;border-top:1px solid #e2e8f0;font-size:14px;color:#64748b">{LEGAL_LINKS}</footer>\n</body>', 1)
+        else:
+            continue
+        open(fp, "w").write(s); n += 1
+    print("legal footer links added to", n, "pages")
+
 def fit_meta_pass():
     """Keep <title> near 60 characters (drop the ' | Viral Post Ideas' suffix only when needed) and meta descriptions near 155. Story titles are the headlines and stay as is."""
     SUF = " | Viral Post Ideas"
@@ -1841,12 +1864,15 @@ def render(data, archive=None):
         open(fp, "w").write(pg_i)
     open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
     open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs
-    for _sub in ("pricing", "redeem", "pro", "account"):
+    for _sub in ("pricing", "redeem", "pro", "account", "privacy", "terms", "support"):
         if os.path.isdir(f"site/{_sub}"):
             shutil.copytree(f"site/{_sub}", f"dist/{_sub}", dirs_exist_ok=True)
     fit_meta_pass()
     open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\nSitemap: {SITE_URL}/news-sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
+    with open("dist/_redirects", "a") as _rf:   # AppSumo reviewers may type /appsumo; send them to the redeem page
+        _rf.write("/appsumo /redeem/ 301\n/appsumo/ /redeem/ 301\n/privacy /privacy/ 301\n/terms /terms/ 301\n/support /support/ 301\n/contact /support/ 301\n/contact/ /support/ 301\n")
+    legal_footer_pass()
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
 
 

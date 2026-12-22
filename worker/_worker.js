@@ -971,7 +971,7 @@ ${url}`;
   <pre class="draft">${escH(post)}</pre>
   <p><a href="https://x.com/intent/post?text=${encodeURIComponent(post)}" target="_blank" rel="noopener noreferrer">Post on X</a> \xB7 <a href="/breaking-news/">More breaking news \u2192</a> \xB7 <a href="/">Today's trending stories \u2192</a></p>
 </section>
-<footer class="foot"><div class="wrap"><p><b>Viral Post Ideas</b> \xB7 <a href="/breaking-news/">Breaking News</a> \xB7 <a href="/archive/">Story archive</a> \xB7 <a href="/sources/">Sources</a></p></div></footer>
+<footer class="foot"><div class="wrap"><p><b>Viral Post Ideas</b> \xB7 <a href="/breaking-news/">Breaking News</a> \xB7 <a href="/archive/">Story archive</a> \xB7 <a href="/sources/">Sources</a></p><p class="muted legal-links"><a href="/privacy/">Privacy Policy</a> \u00b7 <a href="/terms/">Terms of Service</a> \u00b7 <a href="/support/">Support</a> \u00b7 <a href="mailto:daniel@drvstaffing.com">daniel@drvstaffing.com</a></p></div></footer>
 </body>
 </html>
 `;
