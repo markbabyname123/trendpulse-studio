@@ -979,7 +979,7 @@ async function readLiveIndex() {
   }
   return {};
 }
-async function rememberLive(items) {
+async function rememberLive(items, env) {
   const cache = caches.default;
   const live = items.filter((x) => x.live_only);
   await Promise.all(live.map(async (x) => {
@@ -1001,6 +1001,26 @@ async function rememberLive(items) {
     } catch (e) {
     }
   }));
+  // Dec 22 2026: the edge cache is per data center and can evict, so a live-only story page (and its /og/story card) could
+  // return 404 for X's crawler, which drops the preview image. Also keep each live-only story in KV (TRY_TALLY_KV) for 30 days.
+  try {
+    const kv = env && env.TRY_TALLY_KV;
+    if (kv && live.length) {
+      await Promise.all(live.map(async (x) => {
+        if (BANNED.test(x.source || "") || BANNED.test(x.url || "")) return;
+        const key = "live-story:" + x.slug;
+        const val = JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published, ...(x.sum ? { sum: x.sum } : {}) });
+        try {
+          const prev = await kv.get(key);
+          if (prev === val) return;
+          if (prev && !x.sum && JSON.parse(prev).sum) return;
+          await kv.put(key, val, { expirationTtl: 30 * 86400 });
+        } catch (e) {
+        }
+      }));
+    }
+  } catch (e) {
+  }
   if (!live.length) return;
   try {
     const ix = await readLiveIndex();
@@ -1116,7 +1136,7 @@ async function liveStoryPage(request, env, ctx, slug) {
       const found = (data.items || []).find((x) => x.slug === slug);
       if (!st && found && found.live_only) {
         st = found;
-        ctx.waitUntil(rememberLive(data.items));
+        ctx.waitUntil(rememberLive(data.items, env));
       } else if (st && !st.sum && found && found.sum) {
         // Cached before summaries were added: use the publisher excerpt from the current live feed.
         st = { ...st, sum: found.sum };
@@ -1124,6 +1144,8 @@ async function liveStoryPage(request, env, ctx, slug) {
     } catch (e) {
     }
   }
+  if (!st) st = await liveStoryFromKv(env, slug);
+  if (st && (BANNED.test(st.source || "") || BANNED.test(st.url || ""))) st = null;
   if (!st) return asset;
   const html = liveStoryHtml(st, `${SITE}/og/story/${encodeURIComponent(slug)}.png`);
   return new Response(request.method === "HEAD" ? null : html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Live-Story": "1" } });
@@ -1215,9 +1237,19 @@ async function breakingApi(request, env, ctx) {
   const data = await buildBreaking(env, url);
   const body = JSON.stringify(data);
   const resp = new Response(request.method === "HEAD" ? null : body, { headers: { ...heads, "X-Breaking-Cache": "MISS" } });
-  if (data.live && data.items.length) ctx.waitUntil(Promise.all([cache.put(cacheKey, new Response(body, { headers: heads })), rememberLive(data.items)]));
+  if (data.live && data.items.length) ctx.waitUntil(Promise.all([cache.put(cacheKey, new Response(body, { headers: heads })), rememberLive(data.items, env)]));
   else resp.headers.set("Cache-Control", "public, max-age=30, s-maxage=30");
   return resp;
+}
+async function liveStoryFromKv(env, slug) {
+  try {
+    const kv = env && env.TRY_TALLY_KV;
+    if (!kv) return null;
+    const st = await kv.get("live-story:" + slug, "json");
+    if (st && st.title && !(BANNED.test(st.source || "") || BANNED.test(st.url || ""))) return { ...st, slug };
+  } catch (e) {
+  }
+  return null;
 }
 async function findLiveStory(env, url, ctx, slug) {
   let st = null;
@@ -1232,11 +1264,12 @@ async function findLiveStory(env, url, ctx, slug) {
       const found = (data.items || []).find((x) => x.slug === slug);
       if (found && found.live_only) {
         st = found;
-        if (ctx) ctx.waitUntil(rememberLive(data.items));
+        if (ctx) ctx.waitUntil(rememberLive(data.items, env));
       }
     } catch (e) {
     }
   }
+  if (!st) st = await liveStoryFromKv(env, slug);
   return st;
 }
 async function liveOgImage(request, env, ctx, slug) {
@@ -1271,7 +1304,7 @@ async function liveSitemapStories(env, url, ctx) {
     const data = await buildBreaking(env, url);
     const liveOnly = (data.items || []).filter((x) => x.live_only);
     for (const x of liveOnly) out.set(x.slug, { title: x.title, published: x.published });
-    if (ctx && liveOnly.length) ctx.waitUntil(rememberLive(data.items));
+    if (ctx && liveOnly.length) ctx.waitUntil(rememberLive(data.items, env));
   } catch (e) {
   }
   const res = [];
