@@ -1081,7 +1081,28 @@ ${url}`;
 }
 async function liveStoryPage(request, env, ctx, slug) {
   const asset = await env.ASSETS.fetch(request);
-  if (asset.status !== 404) return asset;
+  if (asset.status !== 404) {
+    // Dec 22 2026: a live Breaking News story can reuse the slug of an existing static story page (e.g. a Google Trends
+    // "Why ... is trending" page). That static page was built without the publisher excerpt, so add the Summary block from the
+    // live feed when the page has none. Only a real feed excerpt is shown; nothing is generated.
+    if (request.method !== "GET" || !/text\/html/i.test(asset.headers.get("Content-Type") || "")) return asset;
+    const html = await asset.text();
+    const keep = () => new Response(html, { status: asset.status, headers: asset.headers });
+    if (html.includes("story-summary") || !html.includes('<div class="why"')) return keep();
+    let found = null;
+    try {
+      const data = await buildBreaking(env, new URL(request.url));
+      found = (data.items || []).find((x) => x.slug === slug);
+    } catch (e) {
+    }
+    if (!found || !found.sum) return keep();
+    const src = escH(found.source || "the publisher");
+    const block = '<div class="why story-summary"><b>Summary:</b> ' + escH(found.sum) + '<br><small class="muted">Excerpt from ' + src + '&#39;s own feed, quoted as published. <a href="' + escH(found.url) + '" rel="noopener nofollow" target="_blank">Read the full article at ' + src + ' \u2197</a></small></div>\n  ';
+    const headers = new Headers(asset.headers);
+    headers.delete("Content-Length");
+    headers.delete("ETag");
+    return new Response(html.replace('<div class="why"', block + '<div class="why"'), { status: asset.status, headers });
+  }
   if (request.method !== "GET" && request.method !== "HEAD") return asset;
   let st = null;
   try {
