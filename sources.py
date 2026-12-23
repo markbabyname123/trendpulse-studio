@@ -924,6 +924,8 @@ PUB_FEEDS = [
     ("Fox Business", "https://moxie.foxbusiness.com/google-publisher/latest.xml", "breaking", None),
     # Added Dec 22 2026 (Daniel: add People.com): People's own RSS, linked as rel=alternate rss from people.com (people.com/feed is 403).
     ("People", "https://feeds-api.dotdashmeredith.com/v1/rss/google/6bb3396f-8157-4dc5-8fcf-c1bd9d415be8", "ent", "entertainment-pop-culture"),
+    # Added Dec 22 2026 (Daniel: add The Weather Channel): official news sitemap listed in weather.com robots.txt, HTTP 200, fresh items.
+    ("The Weather Channel", "https://weather.com/api/payload/v1/sitemaps/en-US/news.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
