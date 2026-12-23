@@ -682,6 +682,7 @@ var SLOW_FEED_TIMEOUT_MS = 14e3;
 var MAX_AGE_H = 12;
 var MAX_PER_SERVICE = 5;
 var MAX_ITEMS = 50;
+var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters"]);
 var BANNED = /al[ -]?jazeera/i;
 var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
@@ -701,6 +702,13 @@ var FEEDS = [
   ["The Weather Channel", "https://weather.com/api/payload/v1/sitemaps/en-US/news.xml"],
   // Added Dec 22 2026 (Daniel: add Sports Illustrated): official si.com RSS, HTTP 200, fresh items.
   ["Sports Illustrated", "https://www.si.com/feed"],
+  // Added Dec 22 2026 (Daniel: "Focus on these for breaking news section in particular"): Variety, The Hollywood Reporter, Deadline,
+  // ESPN and Gizmodo were site sources but not in the live Breaking News feeds. Official RSS feeds, HTTP 200, fresh items.
+  ["Variety", "https://variety.com/feed/"],
+  ["The Hollywood Reporter", "https://www.hollywoodreporter.com/feed/"],
+  ["Deadline", "https://deadline.com/feed/"],
+  ["ESPN", "https://www.espn.com/espn/rss/news"],
+  ["Gizmodo", "https://gizmodo.com/feed"],
   // added Dec 13 2026 (Daniel: add TMZ); official TMZ RSS, HTTP 200, fresh items
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],
@@ -1069,12 +1077,24 @@ async function buildBreaking(env, url) {
     clusters.push({ it, tk });
   }
   const per = {}, items = [];
+  // Dec 22 2026 (Daniel: "Focus on these for breaking news section in particular"): each focus publication with a fresh story gets
+  // its newest story into the live list first, so the 50-story / 5-per-outlet limits cannot push it off Breaking News.
+  const picked = new Set();
   for (const { it } of clusters) {
+    if (!FOCUS_PUBS.has(it.source) || picked.has(it.source)) continue;
+    picked.add(it.source);
+    per[it.source] = 1;
+    items.push(it);
+  }
+  const reserved = new Set(items);
+  for (const { it } of clusters) {
+    if (items.length >= MAX_ITEMS) break;
+    if (reserved.has(it)) continue;
     if ((per[it.source] || 0) >= MAX_PER_SERVICE) continue;
     per[it.source] = (per[it.source] || 0) + 1;
     items.push(it);
-    if (items.length >= MAX_ITEMS) break;
   }
+  items.sort((a, b) => b.t - a.t);
   const takenSlugs = new Set([].concat(Object.values(byUrl), Object.values(byTitle)));
   const out = items.map((it) => {
     const id = hash(it.url);
