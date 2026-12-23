@@ -1152,10 +1152,12 @@ def brk_block(data, upd, limit, fill_note=""):
         src = (h.get("source") or "").split(" · ")[0]
         link = f"{SITE_URL}/story/{h['slug']}/"
         post = f"🚨 {h['title']}\n\nReported by {src}.\n\n{link}"
+        li = f"🚨 Breaking: {h['title']}\n\nReported by {src}.\n\nLive breaking news: {link}"
         lis += (f'<li class="brk-item"><div class="brk-main"><a class="brk-t" href="/story/{h["slug"]}/">{esc(h["title"])}</a>'
                 f'<span class="brk-m"><b>{esc(src)}</b> · <time data-ts="{pub_ts}">published {esc((upd - dt.timedelta(hours=h.get("brk_age_h") or 0)).strftime("%b %d %H:%M UTC"))}</time></span></div>'
                 f'<div class="brk-act"><button type="button" class="brk-copy" data-copy="{esc(post)}">Copy post</button>'
-                f'<button type="button" class="brk-copy brk-fb" data-copy="{esc(post)}">Facebook</button>'
+                f'<button type="button" class="brk-copy" data-copy="{esc(li)}">LinkedIn</button>'
+                f'<a class="brk-copy brk-fb" href="https://www.facebook.com/sharer/sharer.php?u={q(link)}" target="_blank" rel="noopener noreferrer">Facebook</a>'
                 f'<a class="brk-x" href="https://x.com/intent/post?text={q(post)}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>')
     if not lis:
         lis = '<li class="brk-item"><div class="brk-main"><span class="brk-m">Loading the latest breaking news…</span></div></li>'
