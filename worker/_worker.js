@@ -695,6 +695,8 @@ var FEEDS = [
   ["TMZ", "https://www.tmz.com/rss.xml"],
   // Added Dec 22 2026 (Daniel: add Fox Business): official Fox Business Google-publisher RSS, HTTP 200, 25 fresh items.
   ["Fox Business", "https://moxie.foxbusiness.com/google-publisher/latest.xml"],
+  // Added Dec 22 2026 (Daniel: add People.com): People's own RSS, linked as rel=alternate rss from people.com (people.com/feed is 403).
+  ["People", "https://feeds-api.dotdashmeredith.com/v1/rss/google/6bb3396f-8157-4dc5-8fcf-c1bd9d415be8"],
   // added Dec 13 2026 (Daniel: add TMZ); official TMZ RSS, HTTP 200, fresh items
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],

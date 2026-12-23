@@ -194,6 +194,7 @@ def freshen(c, prev_ids):
 
 # ---- /sources/: every active publisher feed, generated from sources.PUB_FEEDS so future feeds appear automatically
 SRC_HOME = {
+    "People": "https://people.com/", "Fox Business": "https://www.foxbusiness.com/",
     "BBC News": "https://www.bbc.com/news", "BBC Sport": "https://www.bbc.com/sport", "Breitbart": "https://www.breitbart.com/",
     "CoinDesk": "https://www.coindesk.com/", "ZeroHedge": "https://www.zerohedge.com/", "DW": "https://www.dw.com/en/",
     "MarketWatch": "https://www.marketwatch.com/", "The Wall Street Journal": "https://www.wsj.com/", "E! News": "https://www.eonline.com/",
