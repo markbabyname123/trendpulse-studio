@@ -749,7 +749,21 @@ var FEEDS = [
   ["Benzinga", "https://www.benzinga.com/feed"],
   ["Investing.com", "https://www.investing.com/rss/news.rss"],
   ["Seeking Alpha", "https://seekingalpha.com/market_currents.xml"],
-  ["CoinDesk", "https://feeds.feedburner.com/CoinDesk"]
+  ["CoinDesk", "https://feeds.feedburner.com/CoinDesk"],
+  // Added Dec 22 2026 (Daniel: "Add 12 more breaking news popular publications like Entertainment"): popular entertainment / pop-culture
+  // publications, official public RSS feeds, live-tested HTTP 200 with fresh items.
+  ["Us Weekly", "https://www.usmagazine.com/feed/"],
+  ["IndieWire", "https://www.indiewire.com/feed/"],
+  ["TheWrap", "https://www.thewrap.com/feed/"],
+  ["TVLine", "https://www.tvline.com/feed/"],
+  ["Collider", "https://collider.com/feed/"],
+  ["Decider", "https://decider.com/feed/"],
+  ["Pitchfork", "https://pitchfork.com/feed/feed-news/rss"],
+  ["Consequence", "https://consequence.net/feed/"],
+  ["OK! Magazine", "https://okmagazine.com/feed/"],
+  ["Just Jared", "https://www.justjared.com/feed/"],
+  ["Hollywood Life", "https://hollywoodlife.com/feed/"],
+  ["Parade", "https://parade.com/feed"]
 ];
 var SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
 var STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
@@ -759,6 +773,18 @@ var tag = (block, name) => {
   const m = block.match(new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "i"));
   return m ? m[1] : "";
 };
+// Dec 22 2026 (Daniel: summarize each article if possible): the publisher's own short feed description, plain text, <= 320 chars.
+function excerpt(block) {
+  let raw = tag(block, "description") || tag(block, "summary");
+  if (!raw) return "";
+  raw = decodeEnt(String(raw).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1"));
+  raw = raw.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ");
+  let txt = decodeEnt(raw.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  txt = txt.replace(/\s*The post .*? appeared first on .*?\.?\s*$/, "").trim();
+  if (/!function\(|window\./.test(txt) || txt.length < 25) return "";
+  if (txt.length > 320) txt = txt.slice(0, 319).replace(/\s+\S*$/, "").replace(/[,;:.-]+$/, "") + "…";
+  return txt;
+}
 function parseFeed(xml, service) {
   const out = [];
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/gi) || [];
@@ -773,7 +799,7 @@ function parseFeed(xml, service) {
     const t = Date.parse(d);
     if (!title || !/^https?:\/\//.test(link) || !t) continue;
     if (BANNED.test(title) || /aljazeera/i.test(link)) continue;
-    out.push({ title, url: link, source: service, t });
+    out.push({ title, url: link, source: service, t, x: excerpt(b) });
   }
   if (!blocks.length && /<urlset[\s>]/i.test(xml)) {
     for (const b of xml.match(/<url[\s>][\s\S]*?<\/url>/gi) || []) {
@@ -893,7 +919,7 @@ async function rememberLive(items) {
       const k = liveKey(x.slug);
       if (await cache.match(k)) return;
       await cache.put(k, new Response(
-        JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published }),
+        JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published, ...(x.sum ? { sum: x.sum } : {}) }),
         { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${LIVE_INDEX_KEEP_S}` } }
       ));
     } catch (e) {
@@ -964,6 +990,7 @@ ${url}`;
 <section class="hero wrap">
   <p class="muted"><a href="/">Viral Post Ideas</a> \u203A <a href="/breaking-news/">\u{1F534} Breaking News</a></p>
   <h1>${t}</h1>
+  ${st.sum ? `<div class="why story-summary"><b>Summary:</b> ${escH(st.sum)}<br><small class="muted">Excerpt from ${src}&#39;s own feed, quoted as published. <a href="${art}" rel="noopener nofollow" target="_blank">Read the full article at ${src} ↗</a></small></div>` : ""}
   <div class="why"><b>About this story:</b> <b>${t}</b> was reported by ${src}${whenTxt ? " (" + escH(whenTxt) + ")" : ""}.${also.length ? " Also reported by " + escH(also.join(", ")) + "." : ""} <a href="${art}" rel="noopener nofollow" target="_blank">Read the original at ${src} \u2197</a></div>
   <div class="stats"><span class="bdg brk">\u{1F6A8} Breaking</span><span>Source: <a href="${art}" rel="noopener nofollow" target="_blank">${src}</a></span>${whenTxt ? "<span>" + escH(whenTxt) + "</span>" : ""}</div>
   <p><a class="btn" href="${art}" rel="noopener nofollow" target="_blank">Read the full story at ${src} \u2197</a></p>
@@ -1042,7 +1069,7 @@ async function buildBreaking(env, url) {
       takenSlugs.add(slug);
     }
     const link = `${SITE}/story/${slug}/`;
-    return { id, title: it.title, source: it.source, also: it.also, url: it.url, published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 6e4)), slug, link, drafts: drafts(it, link), ...liveOnly ? { live_only: true } : {} };
+    return { id, title: it.title, source: it.source, also: it.also, url: it.url, ...(it.x ? { sum: it.x } : {}), published: new Date(it.t).toISOString(), age_min: Math.max(0, Math.round((now - it.t) / 6e4)), slug, link, drafts: drafts(it, link), ...liveOnly ? { live_only: true } : {} };
   });
   if (!out.length && stale.length) {
     return {

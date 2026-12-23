@@ -3,7 +3,7 @@
 A candidate is a dict: title, url, source, source_url, date (YYYY-MM-DD), metric (short signal line), note
 (fact line we write ourselves), score (0-100 viral potential), kind, ctx (extra text used only to classify, never shown),
 hint (natural industry for the source). Third-party prose (news snippets, descriptions) is never shown or reused;
-only titles, names, numbers, dates and links are kept.
+only titles, names, numbers, dates and links are kept (since Dec 22 2026 a publisher's own short feed excerpt may be shown on its story page as the summary).
 """
 import datetime as dt, html, json, math, os, re, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
@@ -1016,6 +1016,20 @@ PUB_FEEDS = [
     ("Federal Reserve Press Releases", "https://www.federalreserve.gov/feeds/press_all.xml", "business", "investing-markets"),
     ("FDA Recalls", "https://www.fda.gov/about-fda/contact-fda/stay-informed/rss-feeds/recalls/rss.xml", "health", "consumer-products-recalls"),
     ("U.S. Federal Register (presidential documents)", "https://www.federalregister.gov/api/v1/documents.rss?conditions%5Btype%5D%5B%5D=PRESDOCU", "legal", "legal-policy"),
+    # Added Dec 22 2026 (Daniel: "Add 12 more breaking news popular publications like Entertainment"): 12 popular entertainment / pop-culture
+    # publications, filed with the existing Entertainment & Pop Culture outlets. Official public RSS feeds, live-tested HTTP 200 with fresh items.
+    ("Us Weekly", "https://www.usmagazine.com/feed/", "ent", "entertainment-pop-culture"),
+    ("IndieWire", "https://www.indiewire.com/feed/", "ent", "entertainment-pop-culture"),
+    ("TheWrap", "https://www.thewrap.com/feed/", "ent", "entertainment-pop-culture"),
+    ("TVLine", "https://www.tvline.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Collider", "https://collider.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Decider", "https://decider.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Pitchfork", "https://pitchfork.com/feed/feed-news/rss", "ent", "entertainment-pop-culture"),
+    ("Consequence", "https://consequence.net/feed/", "ent", "entertainment-pop-culture"),
+    ("OK! Magazine", "https://okmagazine.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Just Jared", "https://www.justjared.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Hollywood Life", "https://hollywoodlife.com/feed/", "ent", "entertainment-pop-culture"),
+    ("Parade", "https://parade.com/feed", "ent", "entertainment-pop-culture"),
 ]
 
 
@@ -1097,6 +1111,20 @@ def _pub_caps(t):
     return out
 
 
+def _pub_excerpt(it):
+    """Publisher's own short feed description / excerpt for an item (plain text, <= 320 chars). Used only as the story-page
+    'Summary' (Dec 22 2026, Daniel: add a feature that summarizes each article). Never used for classification."""
+    raw = it.findtext("description") or it.findtext(_ATOM + "summary") or ""
+    raw = html.unescape(raw)
+    raw = re.sub(r"<(script|style)\b[\s\S]*?</\1>", " ", raw, flags=re.I)
+    txt = clean(re.sub(r"<[^>]+>", " ", raw))
+    txt = re.sub(r"\s*The post .*? appeared first on .*?\.?\s*$", "", txt).strip()
+    txt = re.sub(r"\s*\[?(…|\.\.\.|\[&hellip;\])\]?\s*$", "…", txt)
+    if re.search(r"!function\(|window\.", txt):
+        return ""
+    return clean(txt, 320) if len(txt) >= 25 else ""
+
+
 def _fetch_pub_sitemap(feed, root):
     """Google News sitemap (<urlset><url><loc> + <news:title> + <news:publication_date>), used for CNN since its RSS is dead."""
     pub, url, sec, hint = feed
@@ -1136,7 +1164,7 @@ def _fetch_pub(feed):
         if not t or not link.startswith("http") or "news.google.com" in link:
             continue
         when = _pub_when(it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))  # dc:date: TMZ RSS has no pubDate
-        rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when})
+        rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when, "x": _pub_excerpt(it)})
     return feed, rows, ""
 
 
@@ -1210,6 +1238,9 @@ def publisher_headlines():
             cd["brk"] = 1
             cd["brk_age_h"] = round(min(r["age_h"] for r in fresh_news), 1)
         cd["pub_age_h"] = round(age, 1)
+        _x = lead.get("x") or next((r.get("x") for r in c if r.get("x")), "")
+        if _x and norm_t(_x) != norm_t(lead["t"]):
+            cd["sum"] = _x   # publisher feed excerpt, shown as the story summary
         if others:
             cd["news"] = [{"h": r["t"], "s": r["pub"], "u": r["u"], "pub": 1} for r in others[:3]]
         out.append(cd)

@@ -917,6 +917,18 @@ def og_card(path, st):
     img.convert("P", palette=Image.ADAPTIVE, colors=128).save(path, "PNG", compress_level=3)
 
 
+def summary_html(st):
+    """Dec 22 2026 (Daniel: summarize each article if possible): the publisher's own short feed excerpt, quoted as published and credited.
+    Nothing is generated or rewritten; stories without a feed excerpt simply show no summary."""
+    x = (st.get("sum") or "").strip()
+    if not x:
+        return ""
+    pub = (st.get("source") or "").split(" · ")[0]
+    link = f' <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">Read the full article at {esc(pub)} ↗</a>' if st.get("url") else ""
+    return (f'<div class="why story-summary"><b>Summary:</b> {esc(x)}'
+            f'<br><small class="muted">Excerpt from {esc(pub)}&#39;s own feed, quoted as published.{link}</small></div>')
+
+
 def story_facts(st, ind):
     """Short factual summary (headline, publisher, date, coverage) so every story page, archived ones included, has real context."""
     pub = (st.get("source") or "").split(" · ")[0]
@@ -991,7 +1003,7 @@ def share_row(text, label_prefix="Share on"):
 
 
 MEM = {}
-EXTRA = ("sec", "brk", "brk_age_h", "stat", "mv", "rk", "xs", "xsrc", "sb", "wt", "wq", "sp", "sps", "wd", "ratio")
+EXTRA = ("sec", "brk", "brk_age_h", "stat", "mv", "rk", "xs", "xsrc", "sb", "wt", "wq", "sp", "sps", "wd", "ratio", "sum")
 
 
 def stat_line(c):
@@ -1694,6 +1706,8 @@ def render(data, archive=None):
     for it in allitems.values():
         prev = stories.get(it["id"], {})
         stories[it["id"]] = dict(it) | {"seen": day, "first_seen": prev.get("first_seen") or prev.get("seen") or day}
+        if not stories[it["id"]].get("sum") and prev.get("sum"):
+            stories[it["id"]]["sum"] = prev["sum"]   # keep a stored publisher excerpt when this run's feed item has none
     ranked = sorted(stories.values(), key=lambda x: (x["id"] in live_ids, x.get("seen", ""), x["score"]), reverse=True)[:PERSIST_MAX]  # oldest pruned only if the cap is ever reached
     keep, slug_seen = [], set()
     for st in ranked:  # one page per slug (a story that came back with a new title keeps its URL; newest wins)
@@ -1749,7 +1763,7 @@ def render(data, archive=None):
         desc = story_desc(st, ind) if st.get("note") else st["title"]
         old = "" if st["id"] in live_ids else f'<p class="muted arch-badge">🗄️ Archived from <a href="/archive/{esc(st.get("seen", ""))}/">{esc(st.get("seen", ""))}</a> · <a href="/">See today\'s trending stories</a> · <a href="/archive/">Story archive</a></p>'
         hero = (f'<section class="hero wrap">\n  <p class="muted"><a href="/">Viral Post Ideas</a> › <a href="/industry/{ind["key"]}/">{ind["emoji"]} {esc(ind["label"])}</a></p>\n'
-                f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}{story_facts(st, ind)}<p>Pick a draft style below and post about it.</p>{old}\n'
+                f'  <h1>{esc(st["title"])}</h1>\n  {why_html(st)}{summary_html(st)}{story_facts(st, ind)}<p>Pick a draft style below and post about it.</p>{old}\n'
                 f'  <div class="stats"><span><b>{st["score"]}</b> viral score</span><span><b id="statStories">{len(allitems)}</b> stories tracked</span><span>{esc(st["metric"])}</span><span>Source: <a href="{esc(st["url"])}" rel="noopener nofollow" target="_blank">{esc(st["source"])}</a></span>'
                 f'{"<span>" + esc(st["date"]) + "</span>" if st.get("date") else ""}</div>\n'
                 f'  {badges_html(st)}{("<p class=" + chr(34) + "sbx" + chr(34) + "><b>Viral Score math:</b> " + esc(breakdown(st)) + "</p>") if st.get("sb") else ""}'
