@@ -28,10 +28,10 @@
       const ext = it.slug ? "" : ' target="_blank" rel="noopener nofollow"';
       return `<li class="brk-item"><div class="brk-main"><a class="brk-t" href="${esc(href)}"${ext}>${esc(it.title)}</a>` +
         `<span class="brk-m"><b>${esc(it.source)}</b> · ${it.published ? `<time data-ts="${esc(it.published)}"></time>` : "publication time not given"}${also}${it.slug ? "" : ` · <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">read at ${esc(it.source)}</a>`}</span></div>` +
-        `<div class="brk-act"><button type="button" class="brk-copy" data-copy="${esc(post)}">Copy post</button>` +
-        (d.linkedin ? `<button type="button" class="brk-copy" data-copy="${esc(d.linkedin)}">LinkedIn</button>` : "") +
+        `<div class="brk-act"><a class="brk-x" href="${esc(xUrl(post))}" target="_blank" rel="noopener noreferrer">Post on X</a>` +
         `<a class="brk-copy brk-fb" href="${esc(fbShare(it))}" target="_blank" rel="noopener noreferrer">Facebook</a>` +
-        `<a class="brk-x" href="${esc(xUrl(post))}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>`;
+        (d.linkedin ? `<a class="brk-copy brk-li" href="https://www.linkedin.com/feed/?shareActive=true&amp;text=${encodeURIComponent(d.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : "") +
+        `<button type="button" class="brk-copy" data-copy="${esc(post)}">Copy post</button></div></li>`;
     }).join("");
     tick();
   }
