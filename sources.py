@@ -928,6 +928,12 @@ PUB_FEEDS = [
     ("The Weather Channel", "https://weather.com/api/payload/v1/sitemaps/en-US/news.xml", "breaking", None),
     # Added Dec 22 2026 (Daniel: add Sports Illustrated): official si.com RSS, HTTP 200, fresh items.
     ("Sports Illustrated", "https://www.si.com/feed", "sports", "sports-athletics"),
+    # Added Dec 22 2026 (Daniel: "Focus on these for breaking news section in particular"): USA Today, Associated Press, Reuters.
+    # Publishers' own feeds refuse automated requests (402 / 403 / 401); public Flipboard publisher magazines (USA Today, AP) and the
+    # public Google News RSS search for site:reuters.com carry their stories. Listed on /sources/ under the publisher's name.
+    ("USA Today", "https://flipboard.com/@usatoday/top-stories-u1i7u70sz.rss", "breaking", None),
+    ("Associated Press", "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss", "breaking", None),
+    ("Reuters", "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
@@ -954,7 +960,6 @@ PUB_FEEDS = [
     ("Townhall", "https://townhall.com/feed", "breaking", None),
     ("The Blaze", "https://www.theblaze.com/feeds/feed.rss", "breaking", None),
     ("The Daily Signal", "https://www.dailysignal.com/feed/", "breaking", None),
-    ("RedState", "https://redstate.com/feed", "breaking", None),
     ("Hot Air", "https://hotair.com/feed", "breaking", None),
     ("PJ Media", "https://pjmedia.com/feed", "breaking", None),
     ("The American Conservative", "https://www.theamericanconservative.com/feed/", "breaking", None),
@@ -977,7 +982,6 @@ PUB_FEEDS = [
     ("Financial Times", "https://www.ft.com/companies?format=rss", "breaking", None),
     ("Seeking Alpha", "https://seekingalpha.com/market_currents.xml", "breaking", None),
     ("Benzinga", "https://www.benzinga.com/feed", "breaking", None),
-    ("Investing.com", "https://www.investing.com/rss/news.rss", "breaking", None),
     ("ZeroHedge", "https://feeds.feedburner.com/zerohedge/feed", "breaking", None),
     ("CoinDesk", "https://feeds.feedburner.com/CoinDesk", "breaking", None),
     ("Cointelegraph", "https://cointelegraph.com/rss", "breaking", None),
@@ -1066,13 +1070,78 @@ PUB_PREFIX = re.compile(r"^\s*(WATCH|LIVE|PHOTOS|VIDEO)\s*:\s*", re.I)
 # Dropped sources: GitHub / IT / developer, academic, bureaucratic and crypto-bot content is not worth sharing for an average reader.
 DROPPED_SRC = ("GitHub", "Hacker News", "arXiv", "OpenAlex", "bioRxiv", "PubMed", "Federal Register", "SEC EDGAR", "Apple Books",
                "npm", "PyPI", "CoinGecko", "CoinPaprika", "CISA", "U.S. Treasury")
-BANNED_PUB = re.compile(r"al[ -]?jazeera", re.I)   # Dec 11 2026: Al Jazeera removed from the site at Daniel's request
+BANNED_PUB = re.compile(r"al[ -]?jazeera|investing\.com|redstate", re.I)   # Al Jazeera removed Dec 11 2026; Investing.com and RedState removed Dec 22 2026 at Daniel's request   # Dec 11 2026: Al Jazeera removed from the site at Daniel's request
 
 
 def banned(c):
     """True if a story is led by, or sourced from, a banned publisher (Al Jazeera)."""
     if BANNED_PUB.search(c.get("source") or "") or "aljazeera" in (c.get("url") or "").lower():
         return True
+    if REMOVED_PUB.search(c.get("source") or "") or REMOVED_URL.search(c.get("url") or ""):
+        return True
+
+
+# Dec 22 2026 (Daniel: "Remove investing.com", "Remove Redstate"): these publishers are removed everywhere, including
+# archived story pages and "also covered by" mentions on other publishers' stories.
+REMOVED_PUB = re.compile(r"investing\.com|redstate", re.I)
+REMOVED_URL = re.compile(r"(^|//|\.)(investing\.com|redstate\.com)", re.I)
+
+
+def _drop_names(text):
+    """Remove Investing.com / RedState from a comma/'and' separated publisher list inside a sentence."""
+    def fix_list(lst):
+        names = [n.strip() for n in re.split(r",\s*(?:and\s+)?|\s+and\s+", lst) if n.strip()]
+        kept = [n for n in names if not REMOVED_PUB.search(n)]
+        if len(kept) == len(names):
+            return lst
+        if not kept:
+            return ""
+        if len(kept) == 1:
+            return kept[0]
+        return ", ".join(kept[:-1]) + " and " + kept[-1]
+    # "<list> are all covering" / "is covering"
+    m = re.match(r"^(.*?) (are all covering|is covering|are covering) this story", text)
+    if m:
+        lst = fix_list(m.group(1))
+        if not lst:
+            return ""
+        verb = "is covering" if "," not in lst and " and " not in lst else ("are covering" if lst.count(",") == 0 else "are all covering")
+        text = lst + " " + verb + " this story" + text[m.end():]
+    # "Covered by N major publishers: a, b, c"
+    m = re.search(r"Covered by (\d+) major publishers?: ([^·|]+)", text)
+    if m:
+        tail = m.group(2)
+        trail = tail[len(tail.rstrip()):]
+        lst = fix_list(tail.strip())
+        n = len([x for x in re.split(r",\s*(?:and\s+)?|\s+and\s+", lst) if x.strip()])
+        if n <= 1:
+            text = text[:m.start()] + text[m.end():]
+        else:
+            text = text[:m.start()] + f"Covered by {n} major publishers: {lst}" + trail + text[m.end():]
+    # leftover " · RedState" style trailing publisher mentions
+    text = re.sub(r"\s*·\s*(<a [^>]*>)?\s*(Investing\.com|RedState)\s*(</a>)?", "", text, flags=re.I)
+    if REMOVED_PUB.search(text):
+        text = re.sub(r",\s*(Investing\.com|RedState)(?=\s*(,|and\b|…|$))", "", text, flags=re.I)
+        text = re.sub(r"(Investing\.com|RedState)\s*(,\s*|and\s+)", "", text, flags=re.I)
+        text = re.sub(r"\s+(and\s+)?(Investing\.com|RedState)\b", "", text, flags=re.I)
+    text = re.sub(r"^(Investing\.com|RedState)\s*--\s*", "", text, flags=re.I)
+    text = re.sub(r"\s{2,}", " ", text).strip(" ·")
+    return text
+
+
+def scrub_removed(st):
+    """Strip Investing.com / RedState mentions from a story that is led by another publisher."""
+    if isinstance(st.get("news"), list):
+        st["news"] = [n for n in st["news"] if not (isinstance(n, dict) and (REMOVED_PUB.search(str(n.get("s") or "")) or REMOVED_URL.search(str(n.get("u") or ""))))]
+    for k in ("note", "stat", "sum", "metric", "weak", "ctx"):
+        v = st.get(k)
+        if isinstance(v, str) and REMOVED_PUB.search(v):
+            nv = _drop_names(v)
+            if nv:
+                st[k] = nv
+            else:
+                st.pop(k, None)
+    return st
 
 
 def dropped(c):
@@ -1169,6 +1238,8 @@ def _fetch_pub(feed):
                     link = l.get("href").strip()
                     break
         link = re.sub(r"\?at_medium=RSS&at_campaign=rss$", "", link)
+        if "utm_source=flipboard" in link:
+            link = re.sub(r"[?&]utm_[^&#]*", "", link).rstrip("?")
         if not t or not link.startswith("http") or "news.google.com" in link:
             continue
         when = _pub_when(it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))  # dc:date: TMZ RSS has no pubDate

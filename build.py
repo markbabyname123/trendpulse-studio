@@ -195,6 +195,7 @@ def freshen(c, prev_ids):
 # ---- /sources/: every active publisher feed, generated from sources.PUB_FEEDS so future feeds appear automatically
 SRC_HOME = {
     "People": "https://people.com/", "Fox Business": "https://www.foxbusiness.com/",
+    "USA Today": "https://www.usatoday.com/", "Associated Press": "https://apnews.com/", "Reuters": "https://www.reuters.com/",
     "BBC News": "https://www.bbc.com/news", "BBC Sport": "https://www.bbc.com/sport", "Breitbart": "https://www.breitbart.com/",
     "CoinDesk": "https://www.coindesk.com/", "ZeroHedge": "https://www.zerohedge.com/", "DW": "https://www.dw.com/en/",
     "MarketWatch": "https://www.marketwatch.com/", "The Wall Street Journal": "https://www.wsj.com/", "E! News": "https://www.eonline.com/",
@@ -324,7 +325,7 @@ def main():
     allc = [c for c in allc if not re.search(r"https?://([^/]*\.)?(github\.com|news\.ycombinator\.com|arxiv\.org|biorxiv\.org|npmjs\.com|pypi\.org)", c.get("url") or "")]
     for c in allc:
         if c.get("news"):
-            c["news"] = [n for n in c["news"] if not S.BANNED_PUB.search(n.get("s") or "") and "aljazeera" not in (n.get("u") or "").lower()]
+            c["news"] = [n for n in c["news"] if not S.BANNED_PUB.search(n.get("s") or "") and "aljazeera" not in (n.get("u") or "").lower() and not S.REMOVED_URL.search(n.get("u") or "")]
     E.cross_source(allc)                      # "Confirmed across N sources"
     for c in allc:                            # Weighted Acceleration Viral Score (30/25/20/15/10)
         E.compose(c, prev_ids)
@@ -458,6 +459,9 @@ def main():
     home = curate_home(pool)
     archive = seed_archive(prev_archive())
     archive = {k: a for k, a in archive.items() if not S.dropped(a)}   # old GitHub / dev / academic / filing permalinks are retired
+    archive = {k: a for k, a in archive.items() if not S.banned(a)}   # Dec 22 2026: Investing.com / RedState story pages are retired
+    for a in archive.values():
+        S.scrub_removed(a)
     empty = [i["key"] for i in out_ind if not i["items"]]
     if empty or live < MIN_SOURCES:
         sys.exit(f"Build stopped: empty industries {empty}, {live} live sources. Site keeps its last published data.")
@@ -1700,10 +1704,11 @@ def render(data, archive=None):
     persist = load_persistent()
     stories = {}
     for slug, a in persist.items():
-        if not S.dropped(a):
-            stories[a["id"]] = dict(a)
+        if not S.dropped(a) and not S.banned(a):
+            stories[a["id"]] = S.scrub_removed(dict(a))
     for a in archive.values():
-        stories.setdefault(a["id"], dict(a))
+        if not S.banned(a):
+            stories.setdefault(a["id"], S.scrub_removed(dict(a)))
     for it in allitems.values():
         prev = stories.get(it["id"], {})
         stories[it["id"]] = dict(it) | {"seen": day, "first_seen": prev.get("first_seen") or prev.get("seen") or day}

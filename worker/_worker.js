@@ -683,7 +683,7 @@ var MAX_AGE_H = 12;
 var MAX_PER_SERVICE = 5;
 var MAX_ITEMS = 50;
 var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters"]);
-var BANNED = /al[ -]?jazeera/i;
+var BANNED = /al[ -]?jazeera|investing\.com|redstate/i; // Investing.com and RedState removed Dec 22 2026 (Daniel)
 var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
   ["ABC News", "https://abcnews.com/abcnews/usheadlines"],
@@ -747,7 +747,6 @@ var FEEDS = [
   ["Townhall", "https://townhall.com/feed"],
   ["The Blaze", "https://www.theblaze.com/feeds/feed.rss"],
   ["The Daily Signal", "https://www.dailysignal.com/feed/"],
-  ["RedState", "https://redstate.com/feed"],
   ["The Hill", "https://thehill.com/homenews/feed/"],
   ["Politico", "https://rss.politico.com/politics-news.xml"],
   ["CNBC", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114"],
@@ -763,7 +762,6 @@ var FEEDS = [
   ["Bloomberg", "https://www.bloomberg.com/feeds/markets/news.rss"],
   ["Financial Times", "https://www.ft.com/markets?format=rss"],
   ["Benzinga", "https://www.benzinga.com/feed"],
-  ["Investing.com", "https://www.investing.com/rss/news.rss"],
   ["Seeking Alpha", "https://seekingalpha.com/market_currents.xml"],
   ["CoinDesk", "https://feeds.feedburner.com/CoinDesk"],
   // Added Dec 22 2026 (Daniel: "Add 12 more breaking news popular publications like Entertainment"): popular entertainment / pop-culture
@@ -779,7 +777,16 @@ var FEEDS = [
   ["OK! Magazine", "https://okmagazine.com/feed/"],
   ["Just Jared", "https://www.justjared.com/feed/"],
   ["Hollywood Life", "https://hollywoodlife.com/feed/"],
-  ["Parade", "https://parade.com/feed"]
+  ["Parade", "https://parade.com/feed"],
+  // Added Dec 22 2026 (Daniel: "Focus on these for breaking news section in particular"): USA Today, Associated Press and Reuters.
+  // The publishers' own feeds/sitemaps refuse automated requests (USA Today 402, AP 403, Reuters 401), so use public third-party
+  // feeds that carry the publishers' stories. Flipboard's public publisher magazines link straight to usatoday.com / apnews.com and
+  // carry the publisher's own excerpt. Reuters has no fresh public mirror with reuters.com links, so use the public Google News RSS
+  // search for site:reuters.com; its links are news.google.com redirects, resolved to the reuters.com URL below. Items are credited
+  // to the publisher, never to Flipboard or Google News.
+  ["USA Today", "https://flipboard.com/@usatoday/top-stories-u1i7u70sz.rss"],
+  ["Associated Press", "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss"],
+  ["Reuters", "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en"]
 ];
 var SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
 var STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
@@ -815,7 +822,20 @@ function parseFeed(xml, service) {
     const t = Date.parse(d);
     if (!title || !/^https?:\/\//.test(link) || !t) continue;
     if (BANNED.test(title) || /aljazeera/i.test(link)) continue;
-    out.push({ title, url: link, source: service, t, x: excerpt(b) });
+    // Flipboard magazine feeds (USA Today, Associated Press): drop Flipboard's tracking query so the link is the publisher's own URL.
+    if (/[?&]utm_source=flipboard/i.test(link)) link = link.replace(/[?&]utm_[^&#]*/gi, "").replace(/\?$/, "");
+    if (/^https?:\/\/([^/]*\.)?flipboard\.com/i.test(link)) continue;
+    let x = excerpt(b);
+    let title2 = title;
+    if (/^https?:\/\/news\.google\.com\//i.test(link)) {
+      // Google News RSS (Reuters): keep only items Google attributes to this publisher, drop the " - Publisher" title suffix.
+      // The Google News description is just the headline and publisher name, not an excerpt, so no Summary is shown.
+      const gsrc = clean(tag(b, "source"));
+      if (gsrc && gsrc.toLowerCase() !== service.toLowerCase()) continue;
+      title2 = title.replace(/\s+-\s+[^-]{2,40}$/, "").trim() || title;
+      x = "";
+    }
+    out.push({ title: title2, url: link, source: service, t, x });
   }
   if (!blocks.length && /<urlset[\s>]/i.test(xml)) {
     for (const b of xml.match(/<url[\s>][\s\S]*?<\/url>/gi) || []) {
@@ -830,13 +850,45 @@ function parseFeed(xml, service) {
   }
   return out;
 }
+// Google News RSS links are news.google.com redirects. Resolve the newest few to the publisher URL (reuters.com) through Google
+// News' own public redirect lookup; if that fails (e.g. HTTP 429), keep the news.google.com link, which still opens the article.
+var GN_RESOLVE_MAX = 4;
+var gnResolved = /* @__PURE__ */ new Map();
+async function resolveGoogleNews(link, signal) {
+  const m = link.match(/news\.google\.com\/(?:rss\/)?articles\/([^?#]+)/i);
+  if (!m) return link;
+  const gid = m[1];
+  if (gnResolved.has(gid)) return gnResolved.get(gid);
+  try {
+    const ua = { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)" };
+    const pg = await fetch("https://news.google.com/articles/" + gid, { signal, headers: ua });
+    if (!pg.ok) return link;
+    const h = await pg.text();
+    const ts = h.match(/data-n-a-ts="([^"]+)"/), sg = h.match(/data-n-a-sg="([^"]+)"/);
+    if (!ts || !sg) return link;
+    const req = ["Fbv4je", '["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],"X","X",1,[1,1,1],1,1,null,0,0,null,0],"' + gid + '",' + ts[1] + ',"' + sg[1] + '"]'];
+    const r = await fetch("https://news.google.com/_/DotsSplashUi/data/batchexecute", { signal, method: "POST", headers: { ...ua, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "f.req=" + encodeURIComponent(JSON.stringify([[req]])) });
+    if (!r.ok) return link;
+    const txt = await r.text();
+    const u = txt.match(/garturlres\\",\\"(https?:[^\\"]+)/);
+    if (u && !/news\.google\.com/i.test(u[1])) {
+      gnResolved.set(gid, u[1]);
+      return u[1];
+    }
+  } catch (e) {
+  }
+  return link;
+}
 async function pullFeed([service, url]) {
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
+  const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com|news\.google\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
     if (!r.ok) return { service, ok: false, items: [] };
-    return { service, ok: true, items: parseFeed(await r.text(), service) };
+    const items = parseFeed(await r.text(), service);
+    const gn = items.filter((i) => /news\.google\.com/i.test(i.url)).sort((a, b) => b.t - a.t).slice(0, GN_RESOLVE_MAX);
+    if (gn.length) await Promise.all(gn.map(async (i) => { i.url = await resolveGoogleNews(i.url, ctl.signal); }));
+    return { service, ok: true, items };
   } catch (e) {
     return { service, ok: false, items: [] };
   } finally {
@@ -899,7 +951,7 @@ async function staticSlugs(env, url) {
         byUrl[it.url] = it.slug;
         byTitle[normTitle(it.title)] = it.slug;
       }
-      stale = (d.breaking || []).filter((x) => !BANNED.test(x.source || "") && !/aljazeera/i.test(x.url || ""));
+      stale = (d.breaking || []).filter((x) => !BANNED.test(x.source || "") && !/aljazeera|investing\.com|redstate\.com/i.test(x.url || ""));
     }
   } catch (e) {
   }
@@ -1272,7 +1324,7 @@ var POLITICAL_RX = new RegExp("\\b(?:" + POLITICAL_WORDS.join("|") + ")\\b", "i"
 var POLITICAL_PHRASES = [/\b20(?:26|27|28|29|30)\b.*\b(?:prediction|race|nominee|bid|run|hopeful|contender|primary|election)/i, /\b(?:prediction|race|nominee|bid|hopeful|contender)\b.*\b20(?:26|27|28|29|30)\b/i,
   /\b(?:taking|took|assumes?|sworn into) office\b/i, /\breports? (?:alphabet|stock|share|purchase|sale)/i];
 // Members of Congress and other officials whose stock trades are reported as "<Name> reports ..." (congressional trade disclosures)
-var POLITICAL_SOURCES = /politico|realclearpolitics|washington examiner|daily signal|redstate|daily caller|townhall|breitbart|newsmax|roll call|daily wire|raw story|the hill|hot air|epoch times/i;
+var POLITICAL_SOURCES = /politico|realclearpolitics|washington examiner|daily signal|daily caller|townhall|breitbart|newsmax|roll call|daily wire|raw story|the hill|hot air|epoch times/i;
 function isPolitical(it) {
   const t = String(it.title || "");
   if (POLITICAL_RX.test(t)) return true;
