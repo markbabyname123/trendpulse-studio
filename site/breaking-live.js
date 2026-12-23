@@ -30,7 +30,7 @@
         `<span class="brk-m"><b>${esc(it.source)}</b> · ${it.published ? `<time data-ts="${esc(it.published)}"></time>` : "publication time not given"}${also}${it.slug ? "" : ` · <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">read at ${esc(it.source)}</a>`}</span></div>` +
         `<div class="brk-act"><a class="brk-x" href="${esc(xUrl(post))}" target="_blank" rel="noopener noreferrer">Post on X</a>` +
         `<a class="brk-copy brk-fb" href="${esc(fbShare(it))}" target="_blank" rel="noopener noreferrer">Facebook</a>` +
-        (d.linkedin ? `<a class="brk-copy brk-li" href="https://www.linkedin.com/feed/?shareActive=true&amp;text=${encodeURIComponent(d.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : "") +
+        (d.linkedin ? `<a class="brk-copy brk-li" href="https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(it.link || (it.slug ? SITE + "/story/" + it.slug + "/" : it.url) || SITE + "/breaking-news/")}" target="_blank" rel="noopener noreferrer">LinkedIn</a>` : "") +
         `<button type="button" class="brk-copy" data-copy="${esc(post)}">Copy post</button></div></li>`;
     }).join("");
     tick();
