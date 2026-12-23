@@ -1145,6 +1145,15 @@ def brk_block(data, upd, limit, fill_note=""):
     brk = sorted(brk, key=lambda h: (h.get("brk_age_h") or 0, -h["score"]))
     if limit:
         brk = brk[:limit]
+        # Dec 22 2026 (Daniel: Reuters in the Breaking News section): homepage fallback list shows the newest 6; if none is a
+        # Reuters story, put the newest Reuters story from the build's Breaking list in the last slot (same as breaking-live.js).
+        def _is_reu(h):
+            return "Reuters" in str(h.get("source") or "") or "Reuters" in (h.get("also") or h.get("pubs") or [])
+        if len(brk) == limit and not any(_is_reu(h) for h in brk):
+            _all = sorted([h for h in data.get("breaking", []) if h.get("slug")], key=lambda h: (h.get("brk_age_h") or 0, -h["score"]))
+            _reu = next((h for h in _all if _is_reu(h)), None)
+            if _reu:
+                brk = brk[:limit - 1] + [_reu]
     q = urllib.parse.quote
     lis = ""
     for h in brk:

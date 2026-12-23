@@ -18,8 +18,16 @@
   const fbShare = (it) => "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(it.link || (it.slug ? SITE + "/story/" + it.slug + "/" : it.url) || SITE + "/breaking-news/");
 
   const xUrl = (t) => "https://x.com/intent/post?text=" + encodeURIComponent(t);
+  const isReuters = (it) => it.source === "Reuters" || (Array.isArray(it.also) && it.also.includes("Reuters"));
   function render(items) {
-    const shown = (limit ? items.filter((it) => it && it.title && (it.slug || it.url)).slice(0, limit) : items.filter((it) => it && it.title && (it.slug || it.url)));
+    let shown = (limit ? items.filter((it) => it && it.title && (it.slug || it.url)).slice(0, limit) : items.filter((it) => it && it.title && (it.slug || it.url)));
+    // Dec 22 2026 (Daniel: Reuters in the Breaking News section): the homepage shows only the newest 6 live stories, so Reuters
+    // (a focus publication) was usually below the fold. When the homepage list has no Reuters story, show the newest Reuters
+    // story from the live list in the last homepage slot. The full /breaking-news/ list is unchanged.
+    if (limit && shown.length === limit && !shown.some(isReuters)) {
+      const reu = items.find((it) => it && it.title && (it.slug || it.url) && isReuters(it));
+      if (reu) shown = shown.slice(0, limit - 1).concat([reu]);
+    }
     if (!shown.length) return;
     list.innerHTML = shown.map((it) => {
       const d = it.drafts || {}, post = d.x || ("🚨 " + it.title + "\n\n" + (it.link || SITE + "/breaking-news/"));
