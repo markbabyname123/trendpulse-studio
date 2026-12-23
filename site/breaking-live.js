@@ -13,6 +13,12 @@
     if (upd) upd.textContent = "Updated " + ago(Date.now() - generated);
     list.querySelectorAll("time[data-ts]").forEach((t) => { const ms = Date.parse(t.dataset.ts); if (ms) t.textContent = "published " + ago(Date.now() - ms); });
   }
+  // Dec 22 2026 (Daniel: add Facebook as an option): Facebook post = headline, reported-by line, story link.
+  const fbPost = (it, d) => {
+    const link = it.link || (it.slug ? SITE + "/story/" + it.slug + "/" : it.url) || SITE + "/breaking-news/";
+    const also = it.also && it.also.length ? " Also reported by " + it.also.slice(0, 3).join(", ") + "." : "";
+    return "\u{1F6A8} " + it.title + "\n\nReported by " + (it.source || "a major news service") + "." + also + "\n\n" + link;
+  };
   const xUrl = (t) => "https://x.com/intent/post?text=" + encodeURIComponent(t);
   function render(items) {
     const shown = (limit ? items.filter((it) => it && it.title && (it.slug || it.url)).slice(0, limit) : items.filter((it) => it && it.title && (it.slug || it.url)));
@@ -26,6 +32,7 @@
         `<span class="brk-m"><b>${esc(it.source)}</b> · ${it.published ? `<time data-ts="${esc(it.published)}"></time>` : "publication time not given"}${also}${it.slug ? "" : ` · <a href="${esc(it.url)}" target="_blank" rel="noopener nofollow">read at ${esc(it.source)}</a>`}</span></div>` +
         `<div class="brk-act"><button type="button" class="brk-copy" data-copy="${esc(post)}">Copy post</button>` +
         (!limit && d.linkedin ? `<button type="button" class="brk-copy" data-copy="${esc(d.linkedin)}">LinkedIn</button>` : "") +
+        `<button type="button" class="brk-copy brk-fb" data-copy="${esc(d.facebook || fbPost(it, d))}">Facebook</button>` +
         `<a class="brk-x" href="${esc(xUrl(post))}" target="_blank" rel="noopener noreferrer">Post on X</a></div></li>`;
     }).join("");
     tick();
