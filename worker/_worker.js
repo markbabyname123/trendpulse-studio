@@ -693,6 +693,8 @@ var FEEDS = [
   // (HTTP 200, direct, fresh items with news:title + news:publication_date). Parsed by the <url> branch in parseFeed.
   ["CNN", "https://www.cnn.com/sitemap/news.xml"],
   ["TMZ", "https://www.tmz.com/rss.xml"],
+  // Added Dec 22 2026 (Daniel: add Fox Business): official Fox Business Google-publisher RSS, HTTP 200, 25 fresh items.
+  ["Fox Business", "https://moxie.foxbusiness.com/google-publisher/latest.xml"],
   // added Dec 13 2026 (Daniel: add TMZ); official TMZ RSS, HTTP 200, fresh items
   ["NPR", "https://feeds.npr.org/1003/rss.xml"],
   ["The Guardian", "https://www.theguardian.com/us-news/rss"],
@@ -917,7 +919,15 @@ async function rememberLive(items) {
   await Promise.all(live.map(async (x) => {
     try {
       const k = liveKey(x.slug);
-      if (await cache.match(k)) return;
+      const prev = await cache.match(k);
+      if (prev) {
+        // Dec 22 2026: live stories remembered before summaries existed have no excerpt stored; fill it in once.
+        if (!x.sum) return;
+        try {
+          if ((await prev.json()).sum) return;
+        } catch (e) {
+        }
+      }
       await cache.put(k, new Response(
         JSON.stringify({ slug: x.slug, title: x.title, source: x.source, also: x.also, url: x.url, published: x.published, ...(x.sum ? { sum: x.sum } : {}) }),
         { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${LIVE_INDEX_KEEP_S}` } }
@@ -1013,13 +1023,16 @@ async function liveStoryPage(request, env, ctx, slug) {
     if (hit) st = await hit.json();
   } catch (e) {
   }
-  if (!st) {
+  if (!st || !st.sum) {
     try {
       const data = await buildBreaking(env, new URL(request.url));
       const found = (data.items || []).find((x) => x.slug === slug);
-      if (found && found.live_only) {
+      if (!st && found && found.live_only) {
         st = found;
         ctx.waitUntil(rememberLive(data.items));
+      } else if (st && !st.sum && found && found.sum) {
+        // Cached before summaries were added: use the publisher excerpt from the current live feed.
+        st = { ...st, sum: found.sum };
       }
     } catch (e) {
     }

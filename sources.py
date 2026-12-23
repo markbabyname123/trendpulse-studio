@@ -920,6 +920,8 @@ PUB_FEEDS = [
     ("CNN", "https://www.cnn.com/sitemap/news.xml", "breaking", None),
     # Added Dec 13 2026 (Daniel: add TMZ). Official TMZ RSS, live-tested HTTP 200, direct, fresh Dec 2026 items.
     ("TMZ", "https://www.tmz.com/rss.xml", "breaking", None),
+    # Added Dec 22 2026 (Daniel: add Fox Business): official Fox Business Google-publisher RSS, HTTP 200, 25 fresh items.
+    ("Fox Business", "https://moxie.foxbusiness.com/google-publisher/latest.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
