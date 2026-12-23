@@ -884,12 +884,14 @@ async function pullFeed([service, url]) {
   const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com|news\.google\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
-    if (!r.ok) return { service, ok: false, items: [] };
+    if (!r.ok) { if (/news\.google/.test(url) || !r.ok) console.log("FEEDSTAT", service, r.status); return { service, ok: false, items: [] }; }
     const items = parseFeed(await r.text(), service);
     const gn = items.filter((i) => /news\.google\.com/i.test(i.url)).sort((a, b) => b.t - a.t).slice(0, GN_RESOLVE_MAX);
     if (gn.length) await Promise.all(gn.map(async (i) => { i.url = await resolveGoogleNews(i.url, ctl.signal); }));
+    if (service === "Reuters") console.log("FEEDSTAT Reuters ok items", items.length, "gn", items.filter((i) => /news\.google\.com/i.test(i.url)).length);
     return { service, ok: true, items };
   } catch (e) {
+    console.log("FEEDSTAT", service, "ERR", String(e && e.message || e).slice(0, 120));
     return { service, ok: false, items: [] };
   } finally {
     clearTimeout(timer);
