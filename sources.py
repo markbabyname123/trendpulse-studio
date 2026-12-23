@@ -1240,10 +1240,21 @@ def _fetch_pub(feed):
         link = re.sub(r"\?at_medium=RSS&at_campaign=rss$", "", link)
         if "utm_source=flipboard" in link:
             link = re.sub(r"[?&]utm_[^&#]*", "", link).rstrip("?")
-        if not t or not link.startswith("http") or "news.google.com" in link:
+        gn = "news.google.com" in link
+        # Dec 22 2026: Reuters comes from the public Google News RSS search (site:reuters.com). Its item links are news.google.com
+        # redirects, which this loop used to drop, so the build logged "publisher feed FAIL Reuters: 0". Keep them only when Google
+        # attributes the item to this publisher; the link still opens the Reuters article. The Google News description is only the
+        # headline plus publisher name, so no Summary is taken from it.
+        if gn:
+            src_el = it.find("source")
+            gsrc = clean(src_el.text if src_el is not None else "")
+            if gsrc and gsrc.lower() != pub.lower():
+                continue
+            t = clean(re.sub(r"\s+-\s+[^-]{2,40}$", "", t), 170) or t
+        if not t or not link.startswith("http") or (gn and "news.google.com/rss/articles/" not in link):
             continue
         when = _pub_when(it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))  # dc:date: TMZ RSS has no pubDate
-        rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when, "x": _pub_excerpt(it)})
+        rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when, "x": "" if gn else _pub_excerpt(it)})
     return feed, rows, ""
 
 

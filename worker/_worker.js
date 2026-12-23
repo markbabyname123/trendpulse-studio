@@ -879,20 +879,50 @@ async function resolveGoogleNews(link, signal) {
   }
   return link;
 }
-async function pullFeed([service, url]) {
+// Dec 22 2026: Google News RSS rate-limits requests from Cloudflare (HTTP 429 / 503, or the request is aborted) on most live
+// rebuilds, and story-page requests rebuild the live list too, so Reuters dropped out of Breaking News. Keep the last good Reuters
+// feed in KV (TRY_TALLY_KV) and reuse it for 10 minutes before asking Google News again; if Google News fails, reuse the saved
+// items while they are still inside the 12-hour Breaking News window. Only real Reuters items from the Google News feed are saved.
+var REUTERS_KV_KEY = "feed-cache:reuters";
+var REUTERS_FRESH_MS = 10 * 6e4;
+async function loadReuters(env) {
+  try {
+    const kv = env && env.TRY_TALLY_KV;
+    if (!kv) return null;
+    const v = await kv.get(REUTERS_KV_KEY, "json");
+    if (v && Array.isArray(v.items) && v.items.length) return v;
+  } catch (e) {
+  }
+  return null;
+}
+async function saveReuters(env, items) {
+  try {
+    const kv = env && env.TRY_TALLY_KV;
+    if (!kv) return;
+    await kv.put(REUTERS_KV_KEY, JSON.stringify({ at: Date.now(), items: items.slice(0, 60) }), { expirationTtl: 12 * 3600 });
+  } catch (e) {
+  }
+}
+async function pullFeed([service, url], env) {
+  const isReuters = service === "Reuters";
+  let saved = null;
+  if (isReuters) {
+    saved = await loadReuters(env);
+    if (saved && Date.now() - (saved.at || 0) < REUTERS_FRESH_MS) return { service, ok: true, items: saved.items };
+  }
+  const fallback = () => saved && saved.items.some((i) => Date.now() - i.t <= MAX_AGE_H * 36e5) ? { service, ok: true, items: saved.items } : null;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com|news\.google\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
-    if (!r.ok) { if (/news\.google/.test(url) || !r.ok) console.log("FEEDSTAT", service, r.status); return { service, ok: false, items: [] }; }
+    if (!r.ok) return (isReuters && fallback()) || { service, ok: false, items: [] };
     const items = parseFeed(await r.text(), service);
     const gn = items.filter((i) => /news\.google\.com/i.test(i.url)).sort((a, b) => b.t - a.t).slice(0, GN_RESOLVE_MAX);
     if (gn.length) await Promise.all(gn.map(async (i) => { i.url = await resolveGoogleNews(i.url, ctl.signal); }));
-    if (service === "Reuters") console.log("FEEDSTAT Reuters ok items", items.length, "gn", items.filter((i) => /news\.google\.com/i.test(i.url)).length);
+    if (isReuters && items.length) await saveReuters(env, items);
     return { service, ok: true, items };
   } catch (e) {
-    console.log("FEEDSTAT", service, "ERR", String(e && e.message || e).slice(0, 120));
-    return { service, ok: false, items: [] };
+    return (isReuters && fallback()) || { service, ok: false, items: [] };
   } finally {
     clearTimeout(timer);
   }
@@ -1153,7 +1183,7 @@ async function liveStoryPage(request, env, ctx, slug) {
   return new Response(request.method === "HEAD" ? null : html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300", "X-Live-Story": "1" } });
 }
 async function buildBreaking(env, url) {
-  const results = await Promise.all(FEEDS.map(pullFeed));
+  const results = await Promise.all(FEEDS.map((f) => pullFeed(f, env)));
   const ok = results.filter((r) => r.ok).length;
   const now = Date.now();
   const { byUrl, byTitle, stale, updated } = await staticSlugs(env, url);
