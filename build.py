@@ -475,7 +475,7 @@ def main():
     brk_list = brk_list[:30]
     # Dec 25 2026: keep the newest story from each requested Breaking News outlet in the built list, and show those first
     # (Reuters and Associated Press first) so the studio Breaking News tab and the server-rendered fallback include them.
-    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time"]
+    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics"]
     def _outlet_names(c):
         names = [str(c.get("source") or "").split(" · ")[0].strip()]
         names += [str(x) for x in (c.get("pubs") or [])]
@@ -1892,6 +1892,19 @@ def render(data, archive=None):
             json.dump(_payload, open("dist/data/msn-fallback.json", "w"), ensure_ascii=False)
     except Exception as _e:
         print("MSN fallback snapshot skipped:", _e)
+    for _pub, _file in (("Newsmax", "newsmax-fallback.json"), ("Just the News", "jtn-fallback.json")):
+        try:
+            _rows = [r for r in S.PUB_ROWS if r.get("pub") == _pub and r.get("when") and "news.google.com" in (r.get("u") or "")]
+            if _rows:
+                _rows.sort(key=lambda r: r["when"], reverse=True)
+                _payload = {"at": int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000), "items": [
+                    {"title": r["t"], "url": r["u"], "source": _pub, "t": int(r["when"].replace(tzinfo=dt.timezone.utc).timestamp() * 1000), "x": ""}
+                    for r in _rows[:60]
+                ]}
+                os.makedirs("dist/data", exist_ok=True)
+                json.dump(_payload, open("dist/data/" + _file, "w"), ensure_ascii=False)
+        except Exception as _e:
+            print(_pub, "fallback snapshot skipped:", _e)
     open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml"],"exclude":[]}\n')
     persist_out = {}
     for st in story_meta:

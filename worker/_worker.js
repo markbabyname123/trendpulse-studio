@@ -682,11 +682,11 @@ var SLOW_FEED_TIMEOUT_MS = 14e3;
 var MAX_AGE_H = 12;
 var MAX_PER_SERVICE = 5;
 var MAX_ITEMS = 50;
-var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "New York Post", "The New York Times", "MSNBC", "MSN", "Daily Mail", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time"]);
+var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "New York Post", "The New York Times", "MSNBC", "MSN", "Daily Mail", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics"]);
 // Dec 25 2026 (Daniel: Reuters and Associated Press not showing lately; add UPI, Business Insider, Financial Times, Page Six,
 // CBS, ABC, NBC, Entertainment Weekly, CNBC, Engadget, AP News, Huffington Post, PBS, BuzzFeed and Fortune to Breaking News).
 // These outlets are reserved into the live list, then their newest story is shown first so newer entertainment feeds cannot bury them.
-var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time"];
+var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics"];
 var BANNED = /al[ -]?jazeera|investing\.com|redstate/i; // Investing.com and RedState removed Dec 22 2026 (Daniel)
 var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
@@ -808,6 +808,15 @@ var FEEDS = [
   // MSN has no public RSS, so use the public Google News RSS for MSN article pages. Daily Mail's official news RSS.
   ["MSNBC", "https://www.msnbc.com/rss"],
   ["MSN", "https://news.google.com/rss/search?q=when:2d+site:msn.com+%22ar-%22&hl=en-US&gl=US&ceid=US:en"],
+  // Added Dec 25 2026 (Daniel: add The Independent, Forbes, Newsmax, Breitbart, Just the News, National Review news, RealClearPolitics).
+  // Forbes, Breitbart, Just the News, National Review and RealClearPolitics already have publisher feeds above.
+  // National Review's main feed is opinion, so the news feed is added and non-/news/ National Review items are skipped below.
+  // Newsmax's own RSS timed out from the build box, so use the public Google News RSS for Newsmax.
+  // Just the News RSS dates are date-only (midnight UTC), which falls outside the 12-hour window, so also use Google News timestamps.
+  ["The Independent", "https://www.independent.co.uk/news/rss"],
+  ["National Review", "https://www.nationalreview.com/news/feed/"],
+  ["Newsmax", "https://news.google.com/rss/search?q=when:1d+site:newsmax.com&hl=en-US&gl=US&ceid=US:en"],
+  ["Just the News", "https://news.google.com/rss/search?q=when:1d+site:justthenews.com&hl=en-US&gl=US&ceid=US:en"],
   ["Daily Mail", "https://www.dailymail.co.uk/news/index.rss"]
 ];
 var SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
@@ -859,6 +868,9 @@ function parseFeed(xml, service) {
     }
     if (service === "MSNBC" && /\/opinion\//i.test(link)) continue;
     if (service === "MSN" && (/^msn$/i.test(title2) || /\b(obby|tycoon|tile trip|steal eggs)\b/i.test(title2) || /MSN Weather|games from MSN|ألعاب/i.test(title))) continue;
+    if (service === "National Review" && !/nationalreview\.com\/news\//i.test(link) && !/news\.google\.com/i.test(link)) continue;
+    if (service === "Newsmax" && /\/(opinion|newsmax-opinion|insiders)\//i.test(link)) continue;
+    if (service === "Newsmax" && /\bopinion\b|to Newsmax:/i.test(title2)) continue;
     out.push({ title: title2, url: link, source: service, t, x });
   }
   if (!blocks.length && /<urlset[\s>]/i.test(xml)) {
@@ -927,10 +939,10 @@ async function saveReuters(env, items) {
   } catch (e) {
   }
 }
-async function loadMsnAsset(env) {
+async function loadMsnAsset(env, file = "/data/msn-fallback.json") {
   try {
     if (!env || !env.ASSETS) return null;
-    const r = await env.ASSETS.fetch(new URL("/data/msn-fallback.json", "https://viralpostideas.com"));
+    const r = await env.ASSETS.fetch(new URL(file, "https://viralpostideas.com"));
     if (!r.ok) return null;
     const v = await r.json();
     if (v && Array.isArray(v.items) && v.items.length) return v;
@@ -960,21 +972,24 @@ async function saveGoogleFeed(env, key, items) {
 async function pullFeed([service, url], env) {
   const isReuters = service === "Reuters";
   const isMsn = service === "MSN";
-  const cached = isReuters || isMsn;
+  const googleFeed = /news\.google\.com/i.test(url);
+  const googleAsset = !googleFeed ? "" : service === "MSN" ? "/data/msn-fallback.json" : service === "Newsmax" ? "/data/newsmax-fallback.json" : service === "Just the News" ? "/data/jtn-fallback.json" : "";
+  const googleKey = !googleFeed ? "" : service === "MSN" ? "feed-cache:msn" : service === "Newsmax" ? "feed-cache:newsmax" : service === "Just the News" ? "feed-cache:jtn" : "";
+  const isGoogleCached = Boolean(googleAsset);
   let saved = null;
   if (isReuters) {
     saved = await loadReuters(env);
     if (saved && Date.now() - (saved.at || 0) < REUTERS_FRESH_MS) return { service, ok: true, items: saved.items };
   }
-  if (isMsn) {
-    saved = await loadGoogleFeed(env, "feed-cache:msn");
+  if (isGoogleCached) {
+    saved = await loadGoogleFeed(env, googleKey);
     if (saved && Date.now() - (saved.at || 0) < REUTERS_FRESH_MS) return { service, ok: true, items: saved.items };
   }
   const fallback = () => saved && saved.items.some((i) => Date.now() - i.t <= MAX_AGE_H * 36e5) ? { service, ok: true, items: saved.items } : null;
   const msnFallback = async () => {
     const kv = fallback();
     if (kv) return kv;
-    const asset = await loadMsnAsset(env);
+    const asset = await loadMsnAsset(env, googleAsset || "/data/msn-fallback.json");
     if (asset && asset.items.some((i) => Date.now() - i.t <= MAX_AGE_H * 36e5)) return { service, ok: true, items: asset.items };
     return null;
   };
@@ -982,16 +997,16 @@ async function pullFeed([service, url], env) {
   const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com|news\.google\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
-    if (!r.ok) return (isMsn && await msnFallback()) || (isReuters && fallback()) || { service, ok: false, items: [] };
+    if (!r.ok) return (isGoogleCached && await msnFallback()) || (isReuters && fallback()) || { service, ok: false, items: [] };
     const items = parseFeed(await r.text(), service);
     const gn = items.filter((i) => /news\.google\.com/i.test(i.url)).sort((a, b) => b.t - a.t).slice(0, GN_RESOLVE_MAX);
     if (gn.length) await Promise.all(gn.map(async (i) => { i.url = await resolveGoogleNews(i.url, ctl.signal); }));
     if (isReuters && items.length) await saveReuters(env, items);
-    if (isMsn && items.length) await saveGoogleFeed(env, "feed-cache:msn", items);
-    if (isMsn && !items.length) return (await msnFallback()) || { service, ok: true, items };
+    if (isGoogleCached && items.length) await saveGoogleFeed(env, googleKey, items);
+    if (isGoogleCached && !items.length) return (await msnFallback()) || { service, ok: true, items };
     return { service, ok: true, items };
   } catch (e) {
-    return (isMsn && await msnFallback()) || (isReuters && fallback()) || { service, ok: false, items: [] };
+    return (isGoogleCached && await msnFallback()) || (isReuters && fallback()) || { service, ok: false, items: [] };
   } finally {
     clearTimeout(timer);
   }

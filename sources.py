@@ -944,6 +944,11 @@ PUB_FEEDS = [
     ("MSNBC", "https://www.msnbc.com/rss", "breaking", None),
     ("MSN", "https://news.google.com/rss/search?q=when:2d+site:msn.com+%22ar-%22&hl=en-US&gl=US&ceid=US:en", "breaking", None),
     ("Daily Mail", "https://www.dailymail.co.uk/news/index.rss", "breaking", None),
+    # Added Dec 25 2026 (Daniel: The Independent, Newsmax news, National Review news, Just the News with real timestamps).
+    ("The Independent", "https://www.independent.co.uk/news/rss", "breaking", None),
+    ("National Review", "https://www.nationalreview.com/news/feed/", "breaking", None),
+    ("Newsmax", "https://news.google.com/rss/search?q=when:1d+site:newsmax.com&hl=en-US&gl=US&ceid=US:en", "breaking", None),
+    ("Just the News", "https://news.google.com/rss/search?q=when:1d+site:justthenews.com&hl=en-US&gl=US&ceid=US:en", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
@@ -1262,6 +1267,10 @@ def _fetch_pub(feed):
                 continue
             t = clean(re.sub(r"\s+-\s+[^-]{2,40}$", "", t), 170) or t
         if not t or not link.startswith("http") or (gn and "news.google.com/rss/articles/" not in link):
+            continue
+        if pub == "National Review" and "nationalreview.com/news/" not in link and not gn:
+            continue
+        if pub == "Newsmax" and (re.search(r"/(opinion|newsmax-opinion|insiders)/", link, re.I) or re.search(r"\bopinion\b|to Newsmax:", t, re.I)):
             continue
         when = _pub_when(it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date") or it.findtext(_ATOM + "published") or it.findtext(_ATOM + "updated"))  # dc:date: TMZ RSS has no pubDate
         rows.append({"pub": pub, "brand": _pub_brand(pub), "sec": sec, "hint": hint, "t": t, "u": link, "when": when, "x": "" if gn else _pub_excerpt(it)})
