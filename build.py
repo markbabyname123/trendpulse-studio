@@ -1878,6 +1878,20 @@ def render(data, archive=None):
                 _idx["t"].setdefault(st["title"].lower().strip(), st["slug"])
     json.dump(_idx, open("dist/data/story-index.json", "w"), separators=(",", ":"), ensure_ascii=False)
     shutil.copy("worker/_worker.js", "dist/_worker.js")
+    # Keep a recent MSN snapshot for the live Breaking News worker. Google News often returns 503
+    # to the live worker, and MSN has no public RSS of its own. Refresh the snapshot when this build got MSN.
+    try:
+        _msn = [r for r in S.PUB_ROWS if r.get("pub") == "MSN" and r.get("when")]
+        if _msn:
+            _msn.sort(key=lambda r: r["when"], reverse=True)
+            _payload = {"at": int(dt.datetime.now(dt.timezone.utc).timestamp() * 1000), "items": [
+                {"title": r["t"], "url": r["u"], "source": "MSN", "t": int(r["when"].replace(tzinfo=dt.timezone.utc).timestamp() * 1000), "x": ""}
+                for r in _msn[:60]
+            ]}
+            os.makedirs("dist/data", exist_ok=True)
+            json.dump(_payload, open("dist/data/msn-fallback.json", "w"), ensure_ascii=False)
+    except Exception as _e:
+        print("MSN fallback snapshot skipped:", _e)
     open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml"],"exclude":[]}\n')
     persist_out = {}
     for st in story_meta:

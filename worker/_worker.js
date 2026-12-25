@@ -927,26 +927,71 @@ async function saveReuters(env, items) {
   } catch (e) {
   }
 }
+async function loadMsnAsset(env) {
+  try {
+    if (!env || !env.ASSETS) return null;
+    const r = await env.ASSETS.fetch(new URL("/data/msn-fallback.json", "https://viralpostideas.com"));
+    if (!r.ok) return null;
+    const v = await r.json();
+    if (v && Array.isArray(v.items) && v.items.length) return v;
+  } catch (e) {
+  }
+  return null;
+}
+
+async function loadGoogleFeed(env, key) {
+  try {
+    const kv = env && env.TRY_TALLY_KV;
+    if (!kv) return null;
+    const v = await kv.get(key, "json");
+    if (v && Array.isArray(v.items) && v.items.length) return v;
+  } catch (e) {
+  }
+  return null;
+}
+async function saveGoogleFeed(env, key, items) {
+  try {
+    const kv = env && env.TRY_TALLY_KV;
+    if (!kv) return;
+    await kv.put(key, JSON.stringify({ at: Date.now(), items: items.slice(0, 60) }), { expirationTtl: 12 * 3600 });
+  } catch (e) {
+  }
+}
 async function pullFeed([service, url], env) {
   const isReuters = service === "Reuters";
+  const isMsn = service === "MSN";
+  const cached = isReuters || isMsn;
   let saved = null;
   if (isReuters) {
     saved = await loadReuters(env);
     if (saved && Date.now() - (saved.at || 0) < REUTERS_FRESH_MS) return { service, ok: true, items: saved.items };
   }
+  if (isMsn) {
+    saved = await loadGoogleFeed(env, "feed-cache:msn");
+    if (saved && Date.now() - (saved.at || 0) < REUTERS_FRESH_MS) return { service, ok: true, items: saved.items };
+  }
   const fallback = () => saved && saved.items.some((i) => Date.now() - i.t <= MAX_AGE_H * 36e5) ? { service, ok: true, items: saved.items } : null;
+  const msnFallback = async () => {
+    const kv = fallback();
+    if (kv) return kv;
+    const asset = await loadMsnAsset(env);
+    if (asset && asset.items.some((i) => Date.now() - i.t <= MAX_AGE_H * 36e5)) return { service, ok: true, items: asset.items };
+    return null;
+  };
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), /feeds\.washingtonpost\.com|news\.google\.com/.test(url) ? SLOW_FEED_TIMEOUT_MS : FEED_TIMEOUT_MS);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; ViralPostIdeas/1.0; +https://viralpostideas.com)", Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml, */*" }, cf: { cacheTtl: 60, cacheEverything: true } });
-    if (!r.ok) return (isReuters && fallback()) || { service, ok: false, items: [] };
+    if (!r.ok) return (isMsn && await msnFallback()) || (isReuters && fallback()) || { service, ok: false, items: [] };
     const items = parseFeed(await r.text(), service);
     const gn = items.filter((i) => /news\.google\.com/i.test(i.url)).sort((a, b) => b.t - a.t).slice(0, GN_RESOLVE_MAX);
     if (gn.length) await Promise.all(gn.map(async (i) => { i.url = await resolveGoogleNews(i.url, ctl.signal); }));
     if (isReuters && items.length) await saveReuters(env, items);
+    if (isMsn && items.length) await saveGoogleFeed(env, "feed-cache:msn", items);
+    if (isMsn && !items.length) return (await msnFallback()) || { service, ok: true, items };
     return { service, ok: true, items };
   } catch (e) {
-    return (isReuters && fallback()) || { service, ok: false, items: [] };
+    return (isMsn && await msnFallback()) || (isReuters && fallback()) || { service, ok: false, items: [] };
   } finally {
     clearTimeout(timer);
   }
