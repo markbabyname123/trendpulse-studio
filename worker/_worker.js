@@ -682,11 +682,11 @@ var SLOW_FEED_TIMEOUT_MS = 14e3;
 var MAX_AGE_H = 12;
 var MAX_PER_SERVICE = 5;
 var MAX_ITEMS = 50;
-var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune"]);
+var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "New York Post", "The New York Times", "MSNBC", "MSN", "Daily Mail", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time"]);
 // Dec 25 2026 (Daniel: Reuters and Associated Press not showing lately; add UPI, Business Insider, Financial Times, Page Six,
 // CBS, ABC, NBC, Entertainment Weekly, CNBC, Engadget, AP News, Huffington Post, PBS, BuzzFeed and Fortune to Breaking News).
 // These outlets are reserved into the live list, then their newest story is shown first so newer entertainment feeds cannot bury them.
-var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune"];
+var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time"];
 var BANNED = /al[ -]?jazeera|investing\.com|redstate/i; // Investing.com and RedState removed Dec 22 2026 (Daniel)
 var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
@@ -802,7 +802,13 @@ var FEEDS = [
   ["Engadget", "https://www.engadget.com/news-sitemap.xml"],
   ["HuffPost", "https://www.huffpost.com/section/politics/feed"],
   ["BuzzFeed", "https://www.buzzfeed.com/index.xml"],
-  ["Fortune", "https://fortune.com/feed/"]
+  ["Fortune", "https://fortune.com/feed/"],
+  // Added Dec 25 2026 (Daniel: Fox News and other major breaking-news sites near the top; add MSN, Yahoo News, Daily Mail).
+  // MSNBC's public RSS is https://www.msnbc.com/rss (the site now brands itself MS NOW; stories are labeled MSNBC).
+  // MSN has no public RSS, so use the public Google News RSS for MSN article pages. Daily Mail's official news RSS.
+  ["MSNBC", "https://www.msnbc.com/rss"],
+  ["MSN", "https://news.google.com/rss/search?q=when:2d+site:msn.com+%22ar-%22&hl=en-US&gl=US&ceid=US:en"],
+  ["Daily Mail", "https://www.dailymail.co.uk/news/index.rss"]
 ];
 var SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
 var STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
@@ -851,6 +857,8 @@ function parseFeed(xml, service) {
       title2 = title.replace(/\s+-\s+[^-]{2,40}$/, "").trim() || title;
       x = "";
     }
+    if (service === "MSNBC" && /\/opinion\//i.test(link)) continue;
+    if (service === "MSN" && (/^msn$/i.test(title2) || /\b(obby|tycoon|tile trip|steal eggs)\b/i.test(title2) || /MSN Weather|games from MSN|ألعاب/i.test(title))) continue;
     out.push({ title: title2, url: link, source: service, t, x });
   }
   if (!blocks.length && /<urlset[\s>]/i.test(xml)) {

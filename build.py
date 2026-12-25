@@ -475,7 +475,7 @@ def main():
     brk_list = brk_list[:30]
     # Dec 25 2026: keep the newest story from each requested Breaking News outlet in the built list, and show those first
     # (Reuters and Associated Press first) so the studio Breaking News tab and the server-rendered fallback include them.
-    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune"]
+    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time"]
     def _outlet_names(c):
         names = [str(c.get("source") or "").split(" · ")[0].strip()]
         names += [str(x) for x in (c.get("pubs") or [])]

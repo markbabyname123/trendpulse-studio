@@ -940,6 +940,10 @@ PUB_FEEDS = [
     ("Entertainment Weekly", "https://feeds-api.dotdashmeredith.com/v1/rss/google/06e092d0-4dff-468a-93db-8d6a995730b4", "breaking", None),
     ("Engadget", "https://www.engadget.com/news-sitemap.xml", "breaking", None),
     ("BuzzFeed", "https://www.buzzfeed.com/index.xml", "breaking", None),
+    # Added Dec 25 2026 (Daniel: add MSN.com, Daily Mail, and MSNBC to Breaking News).
+    ("MSNBC", "https://www.msnbc.com/rss", "breaking", None),
+    ("MSN", "https://news.google.com/rss/search?q=when:2d+site:msn.com+%22ar-%22&hl=en-US&gl=US&ceid=US:en", "breaking", None),
+    ("Daily Mail", "https://www.dailymail.co.uk/news/index.rss", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),
