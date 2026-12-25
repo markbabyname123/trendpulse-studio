@@ -934,6 +934,12 @@ PUB_FEEDS = [
     ("USA Today", "https://flipboard.com/@usatoday/top-stories-u1i7u70sz.rss", "breaking", None),
     ("Associated Press", "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss", "breaking", None),
     ("Reuters", "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en", "breaking", None),
+    # Added Dec 25 2026 (Daniel: add these outlets to the Breaking News section). Existing industry feeds stay in place.
+    ("Business Insider", "https://www.businessinsider.com/rss", "breaking", None),
+    ("Page Six", "https://pagesix.com/feed/", "breaking", None),
+    ("Entertainment Weekly", "https://feeds-api.dotdashmeredith.com/v1/rss/google/06e092d0-4dff-468a-93db-8d6a995730b4", "breaking", None),
+    ("Engadget", "https://www.engadget.com/news-sitemap.xml", "breaking", None),
+    ("BuzzFeed", "https://www.buzzfeed.com/index.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1003/rss.xml", "breaking", None),
     ("NPR", "https://feeds.npr.org/1004/rss.xml", "breaking", None),
     ("The Guardian", "https://www.theguardian.com/us-news/rss", "breaking", None),

@@ -473,6 +473,43 @@ def main():
             per_b[b] = per_b.get(b, 0) + 1
             brk_list.append(c)
     brk_list = brk_list[:30]
+    # Dec 25 2026: keep the newest story from each requested Breaking News outlet in the built list, and show those first
+    # (Reuters and Associated Press first) so the studio Breaking News tab and the server-rendered fallback include them.
+    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune"]
+    def _outlet_names(c):
+        names = [str(c.get("source") or "").split(" · ")[0].strip()]
+        names += [str(x) for x in (c.get("pubs") or [])]
+        return names
+    _have = {id(c) for c in brk_list}
+    for _name in _show_first:
+        if any(_name in _outlet_names(c) and (str(c.get("source") or "").startswith(_name) or _name in (c.get("pubs") or [])) for c in brk_list):
+            continue
+        _cand = next((c for c in breaking if id(c) not in _have and (_name == str(c.get("source") or "").split(" · ")[0].strip() or _name in (c.get("pubs") or []))), None)
+        if _cand is None:
+            _cand = next((c for c in pool if c.get("kind") == "headline" and id(c) not in _have and (_name == str(c.get("source") or "").split(" · ")[0].strip() or _name in (c.get("pubs") or [])) and (c.get("pub_age_h") is None or c.get("pub_age_h") <= 12)), None)
+        if _cand is not None:
+            if not _cand.get("brk"):
+                _cand["brk"] = 1
+                _cand["brk_age_h"] = round(float(_cand.get("pub_age_h") or 0), 1)
+            if len(brk_list) >= 30:
+                # replace the last story that is not itself a requested outlet
+                for _i in range(len(brk_list) - 1, -1, -1):
+                    _src = str(brk_list[_i].get("source") or "").split(" · ")[0].strip()
+                    if _src not in _show_first and not any(n in (brk_list[_i].get("pubs") or []) for n in _show_first):
+                        _have.discard(id(brk_list[_i]))
+                        brk_list[_i] = _cand
+                        break
+            else:
+                brk_list.append(_cand)
+            _have.add(id(_cand))
+    _front, _used = [], set()
+    for _name in _show_first:
+        _hit = next((c for c in brk_list if id(c) not in _used and str(c.get("source") or "").split(" · ")[0].strip() == _name), None)
+        if _hit is None:
+            _hit = next((c for c in brk_list if id(c) not in _used and _name in (c.get("pubs") or [])), None)
+        if _hit is not None:
+            _front.append(_hit); _used.add(id(_hit))
+    brk_list = _front + [c for c in brk_list if id(c) not in _used]
     assign_slugs(out_ind, archive, home + brk_list)
     data = {"site": SITE_NAME, "updated": S.NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": status, "industries": out_ind,
             "home": [slim(c, (c.get("inds") or ["ai-tech"])[0]) for c in home],

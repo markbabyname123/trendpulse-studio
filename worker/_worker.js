@@ -682,7 +682,11 @@ var SLOW_FEED_TIMEOUT_MS = 14e3;
 var MAX_AGE_H = 12;
 var MAX_PER_SERVICE = 5;
 var MAX_ITEMS = 50;
-var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters"]);
+var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune"]);
+// Dec 25 2026 (Daniel: Reuters and Associated Press not showing lately; add UPI, Business Insider, Financial Times, Page Six,
+// CBS, ABC, NBC, Entertainment Weekly, CNBC, Engadget, AP News, Huffington Post, PBS, BuzzFeed and Fortune to Breaking News).
+// These outlets are reserved into the live list, then their newest story is shown first so newer entertainment feeds cannot bury them.
+var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune"];
 var BANNED = /al[ -]?jazeera|investing\.com|redstate/i; // Investing.com and RedState removed Dec 22 2026 (Daniel)
 var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
@@ -786,7 +790,19 @@ var FEEDS = [
   // to the publisher, never to Flipboard or Google News.
   ["USA Today", "https://flipboard.com/@usatoday/top-stories-u1i7u70sz.rss"],
   ["Associated Press", "https://flipboard.com/@associatedpress/top-stories-u7govdf1z.rss"],
-  ["Reuters", "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en"]
+  ["Reuters", "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en"],
+  // Added Dec 25 2026 (Daniel: add UPI, Business Insider, Page Six, Entertainment Weekly, Engadget, Huffington Post, BuzzFeed, Fortune).
+  // UPI, Financial Times, PBS, CBS, ABC, NBC and CNBC were already live feeds but were not reserved, so the 50-story cap dropped them.
+  // Business Insider's public Atom feed, Page Six RSS, Fortune RSS, BuzzFeed RSS and HuffPost politics RSS (the news desk with current stories;
+  // HuffPost has no separate public breaking-news feed) are the publishers' own feeds. Entertainment Weekly's own /feed/ is 404, so use
+  // the official Dotdash Meredith RSS linked from ew.com. Engadget's RSS is empty, so use its official news sitemap.
+  ["Business Insider", "https://www.businessinsider.com/rss"],
+  ["Page Six", "https://pagesix.com/feed/"],
+  ["Entertainment Weekly", "https://feeds-api.dotdashmeredith.com/v1/rss/google/06e092d0-4dff-468a-93db-8d6a995730b4"],
+  ["Engadget", "https://www.engadget.com/news-sitemap.xml"],
+  ["HuffPost", "https://www.huffpost.com/section/politics/feed"],
+  ["BuzzFeed", "https://www.buzzfeed.com/index.xml"],
+  ["Fortune", "https://fortune.com/feed/"]
 ];
 var SOFT = /(\bthis week on\b|\bsunday morning\b|\bnewsletter\b|^[A-Z][A-Z .'’-]{3,}:|\bopinion\b|\bop-ed\b|\broundup\b|\bnew study\b|\bstudy suggests\b|\bmyths?\b|\bquiz\b|\bpodcast\b|\bcartoon|^(we|why|how|what|the women who|the trump ally)\b.{0,12}\b(can.t|should|must|need|led to)\b|\bwe can.t\b)/i;
 var STOP = new Set("a an the of to in on for and or at by with from as is are was were be after over amid says say said new us u.s. vs".split(" "));
@@ -1222,6 +1238,19 @@ async function buildBreaking(env, url) {
     items.push(it);
   }
   items.sort((a, b) => b.t - a.t);
+  // Dec 25 2026: put the newest story from each requested outlet at the top of Breaking News, Reuters and Associated Press first.
+  // Other stories stay newest first underneath. Nothing is removed.
+  {
+    const front = [], used = new Set();
+    for (const name of SHOW_FIRST) {
+      const hit = items.find((it) => !used.has(it) && it.source === name) || items.find((it) => !used.has(it) && Array.isArray(it.also) && it.also.includes(name));
+      if (hit) { front.push(hit); used.add(hit); }
+    }
+    if (front.length) {
+      const rest = items.filter((it) => !used.has(it));
+      items.splice(0, items.length, ...front, ...rest);
+    }
+  }
   const takenSlugs = new Set([].concat(Object.values(byUrl), Object.values(byTitle)));
   const out = items.map((it) => {
     const id = hash(it.url);
