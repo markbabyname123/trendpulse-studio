@@ -475,7 +475,7 @@ def main():
     brk_list = brk_list[:30]
     # Dec 25 2026: keep the newest story from each requested Breaking News outlet in the built list, and show those first
     # (Reuters and Associated Press first) so the studio Breaking News tab and the server-rendered fallback include them.
-    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics", "TechCrunch"]
+    _show_first = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics", "TechCrunch"]
     def _outlet_names(c):
         names = [str(c.get("source") or "").split(" · ")[0].strip()]
         names += [str(x) for x in (c.get("pubs") or [])]
@@ -510,6 +510,12 @@ def main():
         if _hit is not None:
             _front.append(_hit); _used.add(id(_hit))
     brk_list = _front + [c for c in brk_list if id(c) not in _used]
+    # Dec 26 2026 (Daniel: "Remove buzz feed from breaking news"): keep BuzzFeed off the built Breaking News list,
+    # including the server-rendered fallback and "Stories from the latest site build". The Sources page still lists it.
+    def _is_buzzfeed(c):
+        src = str(c.get("source") or "").split(" · ")[0].strip()
+        return bool(re.search(r"buzz\s*feed", src, re.I) or re.search(r"buzzfeed\.com", str(c.get("url") or ""), re.I))
+    brk_list = [c for c in brk_list if not _is_buzzfeed(c)]
     assign_slugs(out_ind, archive, home + brk_list)
     data = {"site": SITE_NAME, "updated": S.NOW.strftime("%Y-%m-%dT%H:%M:%SZ"), "sources": status, "industries": out_ind,
             "home": [slim(c, (c.get("inds") or ["ai-tech"])[0]) for c in home],

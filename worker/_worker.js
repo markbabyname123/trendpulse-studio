@@ -682,11 +682,11 @@ var SLOW_FEED_TIMEOUT_MS = 14e3;
 var MAX_AGE_H = 12;
 var MAX_PER_SERVICE = 5;
 var MAX_ITEMS = 50;
-var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "New York Post", "The New York Times", "MSNBC", "MSN", "Daily Mail", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics", "TechCrunch"]);
+var FOCUS_PUBS = new Set(["Fox News", "Variety", "The Wall Street Journal", "The Hollywood Reporter", "Fox Business", "CNBC", "ABC News", "Yahoo News", "People", "ESPN", "Gizmodo", "USA Today", "Deadline", "NBC News", "The Weather Channel", "CNN", "Sports Illustrated", "Associated Press", "Reuters", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "Entertainment Weekly", "Engadget", "HuffPost", "PBS NewsHour", "Fortune", "New York Post", "The New York Times", "MSNBC", "MSN", "Daily Mail", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics", "TechCrunch"]);
 // Dec 25 2026 (Daniel: Reuters and Associated Press not showing lately; add UPI, Business Insider, Financial Times, Page Six,
 // CBS, ABC, NBC, Entertainment Weekly, CNBC, Engadget, AP News, Huffington Post, PBS, BuzzFeed and Fortune to Breaking News).
 // These outlets are reserved into the live list, then their newest story is shown first so newer entertainment feeds cannot bury them.
-var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "BuzzFeed", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics", "TechCrunch"];
+var SHOW_FIRST = ["Reuters", "Associated Press", "UPI", "Business Insider", "Financial Times", "Page Six", "CBS News", "ABC News", "NBC News", "Entertainment Weekly", "CNBC", "Engadget", "HuffPost", "PBS NewsHour", "Fortune", "Fox News", "New York Post", "CNN", "MSNBC", "The New York Times", "MSN", "Yahoo News", "Daily Mail", "The Wall Street Journal", "USA Today", "BBC News", "NPR", "The Washington Post", "The Guardian", "The Hill", "Politico", "Axios", "Bloomberg", "Los Angeles Times", "NewsNation", "Time", "The Independent", "Forbes", "Newsmax", "Breitbart", "Just the News", "National Review", "RealClearPolitics", "TechCrunch"];
 var BANNED = /al[ -]?jazeera|investing\.com|redstate/i; // Investing.com and RedState removed Dec 22 2026 (Daniel)
 var FEEDS = [
   ["BBC News", "https://feeds.bbci.co.uk/news/world/rss.xml"],
@@ -801,7 +801,7 @@ var FEEDS = [
   ["Entertainment Weekly", "https://feeds-api.dotdashmeredith.com/v1/rss/google/06e092d0-4dff-468a-93db-8d6a995730b4"],
   ["Engadget", "https://www.engadget.com/news-sitemap.xml"],
   ["HuffPost", "https://www.huffpost.com/section/politics/feed"],
-  ["BuzzFeed", "https://www.buzzfeed.com/index.xml"],
+  // BuzzFeed removed from Breaking News Dec 26 2026 (Daniel: "Remove buzz feed from breaking news").
   ["Fortune", "https://fortune.com/feed/"],
   // Added Dec 25 2026 (Daniel: Fox News and other major breaking-news sites near the top; add MSN, Yahoo News, Daily Mail).
   // MSNBC's public RSS is https://www.msnbc.com/rss (the site now brands itself MS NOW; stories are labeled MSNBC).
@@ -1071,7 +1071,7 @@ async function staticSlugs(env, url) {
         byUrl[it.url] = it.slug;
         byTitle[normTitle(it.title)] = it.slug;
       }
-      stale = (d.breaking || []).filter((x) => !BANNED.test(x.source || "") && !/aljazeera|investing\.com|redstate\.com/i.test(x.url || ""));
+      stale = (d.breaking || []).filter((x) => !BANNED.test(x.source || "") && !/aljazeera|investing\.com|redstate\.com/i.test(x.url || "") && !/buzz\s*feed/i.test(x.source || "") && !/buzzfeed\.com/i.test(x.url || ""));
     }
   } catch (e) {
   }
@@ -1310,6 +1310,12 @@ async function buildBreaking(env, url) {
     items.push(it);
   }
   items.sort((a, b) => b.t - a.t);
+  // Dec 26 2026 (Daniel: "Remove buzz feed from breaking news"): drop BuzzFeed stories, and drop BuzzFeed from "also" credits.
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (/buzz\s*feed/i.test(it.source || "") || /buzzfeed\.com/i.test(it.url || "")) items.splice(i, 1);
+    else if (Array.isArray(it.also)) it.also = it.also.filter((n) => !/buzz\s*feed/i.test(n || ""));
+  }
   // Dec 25 2026: put the newest story from each requested outlet at the top of Breaking News, Reuters and Associated Press first.
   // Other stories stay newest first underneath. Nothing is removed.
   {
