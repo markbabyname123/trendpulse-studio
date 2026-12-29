@@ -1282,7 +1282,7 @@ HUBNAV = ('<a class="nav-brk" href="/breaking-news/">🔴 Breaking News</a><a hr
           '<a href="/trending-topics-today/">Trending Topics Today</a><a href="/what-to-post-on-linkedin-today/">What to Post on LinkedIn Today</a><a href="/trending-on-x-today/">Trending on X Today</a>'
           '<a href="/ideas/">Post Ideas by Platform</a><a href="/trending/">Why Is It Trending?</a><a href="/reports/">Weekly Reports</a><a href="/methodology/">Methodology</a><a href="/embed/">Embed the Widget</a>' +
           "".join(f'<a href="/{k}/">{esc(lab)}</a>' for k, lab, *_ in P.HUBS) + '<a href="/archive/">🗄️ Story archive</a>')
-TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a class="nav-price" href="/pricing/">Pricing</a><a href="/pro/">Pro</a><a class="nav-redeem" href="/redeem/">Redeem Code</a><a href="/account/">Account</a>'
+TOPNAV = '<a href="/">Open the studio</a><a class="nav-brk" href="/breaking-news/"><i class="live-dot"></i>Breaking News</a><a href="/biggest-movers/">📈 Biggest Movers</a><a href="/methodology/">Methodology</a><a href="/sources/">Sources</a><a class="nav-price" href="/pricing/">Pricing</a><a href="/pro/">Pro</a><a href="/account/">Account</a>'
 ALERTS_HTML = (
     '<section class="wrap alerts-box" id="alerts"><div class="card-lite">'
     '<h2>🔔 Viral Trend Alerts</h2><p class="muted">Pick what you care about and get new viral stories as they break. Free, no account.</p>'
@@ -1335,7 +1335,7 @@ LEGAL_LINKS = (f'<a href="/privacy/">Privacy Policy</a> \u00b7 <a href="/terms/"
                f'<a href="/support/">Support</a> \u00b7 <a href="mailto:{LEGAL_EMAIL}">{LEGAL_EMAIL}</a>')
 
 def legal_footer_pass():
-    """AppSumo QA: every page footer links Privacy Policy, Terms of Service and Support (with the support email)."""
+    """Every page footer links Privacy Policy, Terms of Service and Support (with the support email)."""
     block = f'<p class="muted legal-links">{LEGAL_LINKS}</p>'
     n = 0
     for fp in glob.glob("dist/**/*.html", recursive=True):
@@ -1911,7 +1911,7 @@ def render(data, archive=None):
                 json.dump(_payload, open("dist/data/" + _file, "w"), ensure_ascii=False)
         except Exception as _e:
             print(_pub, "fallback snapshot skipped:", _e)
-    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml"],"exclude":[]}\n')
+    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml","/redeem","/redeem/","/redeem/*"],"exclude":[]}\n')
     persist_out = {}
     for st in story_meta:
         persist_out[st["slug"]] = st
@@ -1966,14 +1966,14 @@ def render(data, archive=None):
         open(fp, "w").write(pg_i)
     open(f"dist/{INDEXNOW_KEY}.txt", "w").write(INDEXNOW_KEY)   # IndexNow ownership key: a real static file, so Pages serves it before any fallback
     open("dist/404.html", "w").write(fill(open("site/404.html").read()))   # real 404s instead of the homepage being served for unknown URLs
-    for _sub in ("pricing", "redeem", "pro", "account", "privacy", "terms", "support"):
+    for _sub in ("pricing", "pro", "account", "privacy", "terms", "support"):
         if os.path.isdir(f"site/{_sub}"):
             shutil.copytree(f"site/{_sub}", f"dist/{_sub}", dirs_exist_ok=True)
     fit_meta_pass()
     open("dist/robots.txt", "w").write(f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\nSitemap: {SITE_URL}/news-sitemap.xml\n")
     open("dist/_redirects", "w").write("".join(f"/{o}/ /industry/{n}/ 301\n/{o} /industry/{n}/ 301\n" for o, n in I.OLD.items()))
-    with open("dist/_redirects", "a") as _rf:   # AppSumo reviewers may type /appsumo; send them to the redeem page
-        _rf.write("/appsumo /redeem/ 301\n/appsumo/ /redeem/ 301\n/privacy /privacy/ 301\n/terms /terms/ 301\n/support /support/ 301\n/contact /support/ 301\n/contact/ /support/ 301\n")
+    with open("dist/_redirects", "a") as _rf:
+        _rf.write("/privacy /privacy/ 301\n/terms /terms/ 301\n/support /support/ 301\n/contact /support/ 301\n/contact/ /support/ 301\n")
     legal_footer_pass()
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
 

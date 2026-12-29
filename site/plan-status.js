@@ -1,5 +1,5 @@
-/* Viral Post Ideas: shows the signed-in account's plan (e.g. "AppSumo Lifetime Plan — Active")
-   in the header badge and the Plan & Billing panel on /redeem/, /pro/, /pricing/ and /account/. */
+/* Viral Post Ideas: shows the signed-in account's plan (e.g. "Lifetime Plan — Active")
+   in the header badge and the Plan & Billing panel on /pro/, /pricing/ and /account/. */
 (function () {
   var API = 'https://viralpostideas-api.daniel-c52.workers.dev';
   function tok() { try { return localStorage.getItem('vpi_token') || ''; } catch (e) { return ''; } }
@@ -10,7 +10,7 @@
   function badgeText(u) {
     var pi = u && u.plan_info;
     if (!pi) return '';
-    if (pi.lifetime) return (pi.source === 'appsumo' ? 'AppSumo Lifetime Plan' : 'Lifetime Plan') + ' — Active';
+    if (pi.lifetime) return 'Lifetime Plan — Active';
     if (pi.plan === 'pro_monthly') return 'Pro Monthly — Active';
     return '';
   }
@@ -30,18 +30,16 @@
       pb.textContent = bt || 'Free Plan';
       pb.style.background = pi.active ? '#047857' : '#64748b';
     }
-    set('ps-title', pi.lifetime ? (pi.source === 'appsumo' ? 'Your AppSumo Lifetime Plan is active' : 'Your Lifetime Plan is active') : 'Plan & Billing');
+    set('ps-title', pi.lifetime ? 'Your Lifetime Plan is active' : 'Plan & Billing');
     set('ps-email', user.email + (user.name ? ' (' + user.name + ')' : ''));
     set('ps-plan', pi.plan_name || user.plan);
     set('ps-access', pi.access || '');
     set('ps-status', pi.active ? 'Active' : 'Free — no paid plan active');
     var st = document.getElementById('ps-status'); if (st) st.style.color = pi.active ? '#047857' : '#64748b';
-    set('ps-code', pi.redeemed_code || '');
     set('ps-date', fmtDate(pi.redeemed_at));
-    var cl = document.getElementById('ps-code-l'), dl = document.getElementById('ps-date-l');
-    if (cl) cl.hidden = !pi.redeemed_code; var pc = document.getElementById('ps-code'); if (pc) pc.hidden = !pi.redeemed_code;
+    var dl = document.getElementById('ps-date-l');
     if (dl) dl.hidden = !pi.redeemed_at; var pd = document.getElementById('ps-date'); if (pd) pd.hidden = !pi.redeemed_at;
-    set('ps-feat', (pi.features && pi.features.length) ? pi.features.join(', ') : 'Upgrade or redeem an AppSumo code to unlock Pro features');
+    set('ps-feat', (pi.features && pi.features.length) ? pi.features.join(', ') : 'Upgrade to Pro to unlock Pro features');
     panel.hidden = false;
   }
   async function refresh() {

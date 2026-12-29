@@ -270,7 +270,7 @@
       var pi = d && d.user && d.user.plan_info; if (!pi || !pi.active) return;
       var a = document.createElement('a');
       a.href = '/account/'; a.id = 'plan-badge';
-      a.textContent = pi.lifetime ? ((pi.source === 'appsumo' ? 'AppSumo Lifetime Plan' : 'Lifetime Plan') + ' — Active') : 'Pro Monthly — Active';
+      a.textContent = pi.lifetime ? 'Lifetime Plan — Active' : 'Pro Monthly — Active';
       a.style.cssText = 'display:inline-block;background:#047857;color:#fff;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px;text-decoration:none;white-space:nowrap';
       nav.appendChild(a);
     }).catch(function () {});
