@@ -1609,9 +1609,6 @@ async function tryTallyRoute(request, env) {
 var worker_entry_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (/^\/redeem(?:\/|$)/i.test(url.pathname)) {
-      return new Response(request.method === "HEAD" ? null : '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found | Viral Post Ideas</title></head><body><h1>Page not found</h1><p>This page has been removed. <a href="/">Go to Viral Post Ideas</a>.</p></body></html>', { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-    }
     if (url.pathname === "/api/breaking-news" && (request.method === "GET" || request.method === "HEAD")) return breakingApi(request, env, ctx);
     const og = url.pathname.match(/^\/og\/story\/([a-z0-9-]+)\.png$/);
     if (og && (request.method === "GET" || request.method === "HEAD")) return liveOgImage(request, env, ctx, og[1]);
