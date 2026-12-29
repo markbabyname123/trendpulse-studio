@@ -1911,7 +1911,7 @@ def render(data, archive=None):
                 json.dump(_payload, open("dist/data/" + _file, "w"), ensure_ascii=False)
         except Exception as _e:
             print(_pub, "fallback snapshot skipped:", _e)
-    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml"],"exclude":[]}\n')
+    open("dist/_routes.json", "w").write('{"version":1,"include":["/","/api/*","/story/*","/og/story/*","/sitemap.xml","/news-sitemap.xml","/redeem","/redeem/","/redeem/index.html"],"exclude":[]}\n')
     persist_out = {}
     for st in story_meta:
         persist_out[st["slug"]] = st
