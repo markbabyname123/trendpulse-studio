@@ -1975,7 +1975,31 @@ def render(data, archive=None):
     with open("dist/_redirects", "a") as _rf:
         _rf.write("/privacy /privacy/ 301\n/terms /terms/ 301\n/support /support/ 301\n/contact /support/ 301\n/contact/ /support/ 301\n")
     legal_footer_pass()
+    adsense_pass()
     print("built", len(allitems), "unique stories,", sum(len(i["items"]) for i in data["industries"]), "industry slots,", len(urls), "pages,", nsrc, "live sources")
+
+
+def adsense_pass():
+    """Add AdSense to every built HTML page, including generated and archived pages."""
+    tag = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7183370548251120" crossorigin="anonymous"></script>'
+    for base, _, files in os.walk("dist"):
+        for name in files:
+            if not name.lower().endswith((".html", ".htm")):
+                continue
+            path = os.path.join(base, name)
+            with open(path, "rb") as f:
+                text = f.read().decode("utf-8", errors="surrogateescape")
+            head = re.search(r"<head(?:\s[^>]*)?>.*?</head>", text, re.I | re.S)
+            if not head:
+                continue
+            h = head.group(0)
+            if tag in h:
+                continue
+            h = re.sub(r"</head>", lambda m: tag + m.group(0), h, count=1, flags=re.I)
+            text = text[:head.start()] + h + text[head.end():]
+            with open(path, "wb") as f:
+                f.write(text.encode("utf-8", errors="surrogateescape"))
+    shutil.copyfile("site/ads.txt", "dist/ads.txt")
 
 
 if __name__ == "__main__":

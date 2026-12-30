@@ -1195,7 +1195,7 @@ ${url}`;
 <link rel="alternate" type="application/rss+xml" title="Viral Post Ideas: most viral stories" href="/feed.xml">
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f172a'/><path d='M4 18h6l3-8 5 14 3-6h7' stroke='%2322d3ee' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-TM5RLLT8RM"><\/script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-TM5RLLT8RM');<\/script></head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-TM5RLLT8RM"><\/script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-TM5RLLT8RM');<\/script><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7183370548251120" crossorigin="anonymous"><\/script></head>
 <body>
 <header class="top">
   <div class="wrap top-in">
@@ -1610,7 +1610,7 @@ var worker_entry_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (/^\/redeem(?:\/|$)/i.test(url.pathname)) {
-      return new Response(request.method === "HEAD" ? null : '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found | Viral Post Ideas</title></head><body><h1>Page not found</h1><p>This page has been removed. <a href="/">Go to Viral Post Ideas</a>.</p></body></html>', { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+      return new Response(request.method === "HEAD" ? null : '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Page not found | Viral Post Ideas</title><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7183370548251120" crossorigin="anonymous"><\/script></head><body><h1>Page not found</h1><p>This page has been removed. <a href="/">Go to Viral Post Ideas</a>.</p></body></html>', { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
     if (url.pathname === "/api/breaking-news" && (request.method === "GET" || request.method === "HEAD")) return breakingApi(request, env, ctx);
     const og = url.pathname.match(/^\/og\/story\/([a-z0-9-]+)\.png$/);
